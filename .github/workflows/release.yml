@@ -1,0 +1,208 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Specific v* tag to release (leave blank to release the latest v* tag)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG}"
+            if [ -z "$TAG" ]; then
+              TAG="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+            fi
+            if [ -z "$TAG" ]; then
+              echo "::error::No v* tags found."
+              exit 1
+            fi
+            if ! git rev-parse --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "::error::Tag '$TAG' does not exist."
+              exit 1
+            fi
+          else
+            TAG="$REF_NAME"
+          fi
+
+          VERSION="${TAG#v}"
+          if [[ "$TAG" == *-* ]]; then
+            PRERELEASE="true"
+          else
+            PRERELEASE="false"
+          fi
+
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "prerelease=$PRERELEASE"
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: resolve
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run unit tests
+        run: dotnet test tests/Stationeers.Compiler.Tests.csproj -c Release --verbosity normal
+
+  build:
+    needs: [resolve, test]
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            archive_ext: tar.gz
+          - os: windows-latest
+            rid: win-x64
+            archive_ext: zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish ic10c (${{ matrix.rid }})
+        env:
+          RID: ${{ matrix.rid }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        shell: bash
+        run: |
+          dotnet publish cli/Stationeers.Compiler.Cli.csproj \
+            -c Release \
+            -r "$RID" \
+            --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:DebugType=none \
+            -p:DebugSymbols=false \
+            -p:Version="$VERSION" \
+            -o dist/stage
+
+      - name: Smoke test binary (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          chmod +x dist/stage/ic10c
+          ./dist/stage/ic10c --version
+          ./dist/stage/ic10c --help
+
+      - name: Smoke test binary (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          .\dist\stage\ic10c.exe --version
+          .\dist\stage\ic10c.exe --help
+
+      - name: Package archive (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          RID: ${{ matrix.rid }}
+        shell: bash
+        run: |
+          cp LICENSE README.md dist/stage/
+          mkdir -p dist/out
+          tar -C dist/stage -czf "dist/out/ic10c-${TAG}-${RID}.tar.gz" .
+
+      - name: Package archive (Windows)
+        if: matrix.os == 'windows-latest'
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          RID: ${{ matrix.rid }}
+        shell: pwsh
+        run: |
+          Copy-Item LICENSE, README.md dist/stage/
+          New-Item -ItemType Directory -Force -Path dist/out | Out-Null
+          Compress-Archive -Path dist/stage/* -DestinationPath "dist/out/ic10c-${env:TAG}-${env:RID}.zip" -Force
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ic10c-${{ matrix.rid }}
+          path: dist/out/*
+
+  release:
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd dist
+          sha256sum ic10c-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          PRERELEASE: ${{ needs.resolve.outputs.prerelease }}
+        shell: bash
+        run: |
+          TITLE="stationeers-compiler ${TAG}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "$TITLE" --prerelease="$PRERELEASE"
+            gh release upload "$TAG" dist/* --clobber
+          else
+            ARGS=("$TAG" dist/* --title "$TITLE" --generate-notes)
+            if [ "$PRERELEASE" = "true" ]; then
+              ARGS+=(--prerelease)
+            fi
+            gh release create "${ARGS[@]}"
+          fi
