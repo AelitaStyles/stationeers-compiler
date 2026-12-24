@@ -72,8 +72,13 @@ public sealed class Ic10ReferenceVm {
 	private static readonly Dictionary<string, Func<double, double, double, double>> TernaryOps = new(StringComparer.Ordinal) {
 		["clamp"] = (v, lo, hi) => Math.Min(Math.Max(v, lo), hi),
 		["lerp"] = (a, b, t) => a + (b - a) * Math.Max(0.0, Math.Min(1.0, t)),
-		["select"] = (c, whenTrue, whenFalse) => !Ic10Isa.IsZero(c) ? whenTrue : whenFalse
+		["select"] = (c, whenTrue, whenFalse) => !Ic10Isa.IsZero(c) ? whenTrue : whenFalse,
+		["sap"] = (a, b, c) => BoolToDouble(IsApprox(a, b, c)),
+		["sna"] = (a, b, c) => BoolToDouble(!IsApprox(a, b, c))
 	};
+
+	private static bool IsApprox(double a, double b, double c) =>
+		Math.Abs(a - b) <= Math.Max(c * Math.Max(Math.Abs(a), Math.Abs(b)), double.Epsilon * 8.0);
 
 	private static readonly Dictionary<string, Func<double, bool>> UnaryBranchPredicates = new(StringComparer.Ordinal) {
 		["beqz"] = a => Ic10Isa.IsZero(a),
@@ -89,8 +94,13 @@ public sealed class Ic10ReferenceVm {
 		["brgtz"] = a => a > 0.0,
 		["brlez"] = a => a <= 0.0,
 		["brgez"] = a => a >= 0.0,
+		["brnan"] = a => double.IsNaN(a),
 		["beqzal"] = a => Ic10Isa.IsZero(a),
-		["bnezal"] = a => !Ic10Isa.IsZero(a)
+		["bnezal"] = a => !Ic10Isa.IsZero(a),
+		["bltzal"] = a => a < 0.0,
+		["bgtzal"] = a => a > 0.0,
+		["blezal"] = a => a <= 0.0,
+		["bgezal"] = a => a >= 0.0
 	};
 
 	private static readonly Dictionary<string, Func<double, double, bool>> BinaryBranchPredicates = new(StringComparer.Ordinal) {
@@ -100,14 +110,33 @@ public sealed class Ic10ReferenceVm {
 		["bgt"] = (a, b) => a > b,
 		["ble"] = (a, b) => a <= b,
 		["bge"] = (a, b) => a >= b,
+		["bapz"] = (a, c) => IsApprox(a, 0.0, c),
+		["bnaz"] = (a, c) => !IsApprox(a, 0.0, c),
 		["breq"] = (a, b) => Ic10Isa.AreNumbersEqual(a, b),
 		["brne"] = (a, b) => !Ic10Isa.AreNumbersEqual(a, b),
 		["brlt"] = (a, b) => a < b,
 		["brgt"] = (a, b) => a > b,
 		["brle"] = (a, b) => a <= b,
 		["brge"] = (a, b) => a >= b,
+		["brapz"] = (a, c) => IsApprox(a, 0.0, c),
+		["brnaz"] = (a, c) => !IsApprox(a, 0.0, c),
 		["beqal"] = (a, b) => Ic10Isa.AreNumbersEqual(a, b),
-		["bneal"] = (a, b) => !Ic10Isa.AreNumbersEqual(a, b)
+		["bneal"] = (a, b) => !Ic10Isa.AreNumbersEqual(a, b),
+		["bltal"] = (a, b) => a < b,
+		["bgtal"] = (a, b) => a > b,
+		["bleal"] = (a, b) => a <= b,
+		["bgeal"] = (a, b) => a >= b,
+		["bapzal"] = (a, c) => IsApprox(a, 0.0, c),
+		["bnazal"] = (a, c) => !IsApprox(a, 0.0, c)
+	};
+
+	private static readonly Dictionary<string, Func<double, double, double, bool>> TernaryBranchPredicates = new(StringComparer.Ordinal) {
+		["bap"] = (a, b, c) => IsApprox(a, b, c),
+		["bna"] = (a, b, c) => !IsApprox(a, b, c),
+		["brap"] = (a, b, c) => IsApprox(a, b, c),
+		["brna"] = (a, b, c) => !IsApprox(a, b, c),
+		["bapal"] = (a, b, c) => IsApprox(a, b, c),
+		["bnaal"] = (a, b, c) => !IsApprox(a, b, c)
 	};
 
 	private static readonly Dictionary<string, Action<Ic10ReferenceVm, string[], int>> SpecialOps = new(StringComparer.Ordinal) {
@@ -116,10 +145,34 @@ public sealed class Ic10ReferenceVm {
 		["poke"] = (vm, tok, _) => vm.ExecPoke(tok),
 		["get"] = (vm, tok, _) => vm.ExecGet(tok),
 		["put"] = (vm, tok, _) => vm.ExecPut(tok),
+		["sapz"] = (vm, tok, _) => vm.WriteReg(tok[1], BoolToDouble(IsApprox(vm.ReadVal(tok[2]), 0.0, vm.ReadVal(tok[3])))),
+		["snaz"] = (vm, tok, _) => vm.WriteReg(tok[1], BoolToDouble(!IsApprox(vm.ReadVal(tok[2]), 0.0, vm.ReadVal(tok[3])))),
 		["l"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice(vm.ResolveAlias(tok[2]), tok[3])),
 		["s"] = (vm, tok, _) => vm.ExecDeviceWrite(vm.ResolveAlias(tok[1]), tok[2], vm.ReadVal(tok[3])),
-		["sb"] = (vm, tok, _) => vm.ExecDeviceWrite("batch:" + vm.ReadVal(tok[1]).ToString(CultureInfo.InvariantCulture), tok[2], vm.ReadVal(tok[3])),
-		["lb"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice("batch:" + vm.ReadVal(tok[2]).ToString(CultureInfo.InvariantCulture), tok[3])),
+		["ls"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice(vm.ResolveAlias(tok[2]) + ":slot" + vm.FormatVal(tok[3]), tok[4])),
+		["ss"] = (vm, tok, _) => vm.ExecDeviceWrite(vm.ResolveAlias(tok[1]) + ":slot" + vm.FormatVal(tok[2]), tok[3], vm.ReadVal(tok[4])),
+		["lr"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice(vm.ResolveAlias(tok[2]) + ":reagent:" + tok[3], vm.FormatVal(tok[4]))),
+		["lb"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice("batch:" + vm.FormatVal(tok[2]), tok[3])),
+		["sb"] = (vm, tok, _) => vm.ExecDeviceWrite("batch:" + vm.FormatVal(tok[1]), tok[2], vm.ReadVal(tok[3])),
+		["lbn"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice("batch:" + vm.FormatVal(tok[2]) + ":" + vm.FormatVal(tok[3]), tok[4])),
+		["sbn"] = (vm, tok, _) => vm.ExecDeviceWrite("batch:" + vm.FormatVal(tok[1]) + ":" + vm.FormatVal(tok[2]), tok[3], vm.ReadVal(tok[4])),
+		["lbs"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice("batch:" + vm.FormatVal(tok[2]) + ":slot" + vm.FormatVal(tok[3]), tok[4])),
+		["lbns"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice("batch:" + vm.FormatVal(tok[2]) + ":" + vm.FormatVal(tok[3]) + ":slot" + vm.FormatVal(tok[4]), tok[5])),
+		["ld"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice("ref:" + vm.FormatVal(tok[2]), tok[3])),
+		["sd"] = (vm, tok, _) => vm.ExecDeviceWrite("ref:" + vm.FormatVal(tok[1]), tok[2], vm.ReadVal(tok[3])),
+		["getd"] = (vm, tok, _) => vm.WriteReg(tok[1], vm.GetDevice("ref:" + vm.FormatVal(tok[2]) + ":stack", vm.FormatVal(tok[3]))),
+		["putd"] = (vm, tok, _) => vm.ExecDeviceWrite("ref:" + vm.FormatVal(tok[1]) + ":stack", vm.FormatVal(tok[2]), vm.ReadVal(tok[3])),
+		["sdse"] = (vm, tok, _) => vm.WriteReg(tok[1], BoolToDouble(vm.Devices.ContainsKey(vm.ResolveAlias(tok[2])))),
+		["sdns"] = (vm, tok, _) => vm.WriteReg(tok[1], BoolToDouble(!vm.Devices.ContainsKey(vm.ResolveAlias(tok[2])))),
+		["bdse"] = (vm, tok, curPc) => vm.ExecDeviceBranch(tok[0], tok[1], tok[2], curPc, expectSet: true),
+		["bdns"] = (vm, tok, curPc) => vm.ExecDeviceBranch(tok[0], tok[1], tok[2], curPc, expectSet: false),
+		["brdse"] = (vm, tok, curPc) => vm.ExecDeviceBranch(tok[0], tok[1], tok[2], curPc, expectSet: true),
+		["brdns"] = (vm, tok, curPc) => vm.ExecDeviceBranch(tok[0], tok[1], tok[2], curPc, expectSet: false),
+		["bdseal"] = (vm, tok, curPc) => vm.ExecDeviceBranch(tok[0], tok[1], tok[2], curPc, expectSet: true),
+		["bdnsal"] = (vm, tok, curPc) => vm.ExecDeviceBranch(tok[0], tok[1], tok[2], curPc, expectSet: false),
+		["clr"] = (vm, tok, _) => vm.ExecClear(vm.ResolveAlias(tok[1])),
+		["clrd"] = (vm, tok, _) => vm.ExecClear("ref:" + vm.FormatVal(tok[1])),
+		["rand"] = (vm, tok, _) => vm.WriteReg(tok[1], 0.5),
 		["push"] = (vm, tok, _) => vm.ExecPush(tok),
 		["pop"] = (vm, tok, _) => vm.ExecPop(tok),
 		["peek"] = (vm, tok, _) => vm.ExecPeek(tok),
@@ -283,7 +336,30 @@ public sealed class Ic10ReferenceVm {
 			}
 			return true;
 		}
+		if (TernaryBranchPredicates.TryGetValue(op, out Func<double, double, double, bool> ternaryPred)) {
+			if (ternaryPred(ReadVal(tok[1]), ReadVal(tok[2]), ReadVal(tok[3]))) {
+				ApplyBranchJump(op, tok[4], curPc);
+			}
+			return true;
+		}
 		return false;
+	}
+
+	private string FormatVal(string token) => ReadVal(token).ToString(CultureInfo.InvariantCulture);
+
+	private void ExecDeviceBranch(string op, string devTok, string targetTok, int curPc, bool expectSet) {
+		bool isSet = Devices.ContainsKey(ResolveAlias(devTok));
+		if (isSet == expectSet) {
+			ApplyBranchJump(op, targetTok, curPc);
+		}
+	}
+
+	private void ExecClear(string dev) {
+		if (dev == "db") {
+			Array.Clear(Stack, 0, Stack.Length);
+			Registers[Ic10Isa.RegSp] = 0.0;
+		}
+		Devices.Remove(dev);
 	}
 
 	private void ApplyBranchJump(string op, string targetToken, int curPc) {

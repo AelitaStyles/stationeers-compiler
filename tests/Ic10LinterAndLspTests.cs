@@ -118,6 +118,44 @@ public sealed class Ic10LinterAndLspTests {
 	}
 
 	[Fact]
+	public void Compiler_DoesNotMisclassifyDrPrefixedLabelsAsIndirectOperands() {
+		string src = string.Join("\n",
+			"l r0 d0 Setting",
+			"beqz r0 drive_klaxon",
+			"s d1 On 1",
+			"drive_klaxon:",
+			"s d2 On 0",
+			"yield"
+		);
+
+		Ic10CompileResult res = Ic10Compiler.Compile(src, "dr_label.ic10", minify: true);
+		Assert.True(res.Success);
+		Assert.DoesNotContain("drive_klaxon", res.Code);
+		Assert.True(Ic10Isa.IsIndirectOperand("dr0"));
+		Assert.True(Ic10Isa.IsIndirectOperand("drr1"));
+		Assert.True(Ic10Isa.IsIndirectOperand("rsp"));
+		Assert.False(Ic10Isa.IsIndirectOperand("drive_klaxon"));
+		Assert.False(Ic10Isa.IsIndirectOperand("drain"));
+	}
+
+	[Fact]
+	public void ReferenceVm_SupportsBatchNamedSlotAndApproxOpcodes() {
+		Ic10ReferenceVm vm = new();
+		vm.SetDevice("batch:100:200", "Setting", 12.5);
+		vm.Load(string.Join("\n",
+			"lbn r0 100 200 Setting 0",
+			"sbn 100 200 Setting r0",
+			"sap r1 r0 12.5 0.001",
+			"yield"
+		));
+		vm.RunTicks(1);
+		Assert.Equal(12.5, vm.Registers[0]);
+		Assert.Equal(1.0, vm.Registers[1]);
+		Assert.Single(vm.WriteTrace);
+		Assert.Equal("batch:100:200", vm.WriteTrace[0].Device);
+	}
+
+	[Fact]
 	public void LspSession_PublishesDiagnosticsAndHandlesErrorsAndLifecycle() {
 		List<JsonObject> sent = new();
 		LspSession session = new(json => sent.Add(JsonNode.Parse(json).AsObject()), Ic10ChipProfile.Ic2S);

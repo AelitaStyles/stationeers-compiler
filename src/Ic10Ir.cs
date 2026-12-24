@@ -337,10 +337,15 @@ internal static class Ic10Isa {
 		return false;
 	}
 
-	/// <summary>Returns <c>true</c> if <paramref name="token"/> uses indirect register/device addressing (<c>rr*</c>, <c>dr*</c>).</summary>
+	/// <summary>Returns <c>true</c> if <paramref name="token"/> uses indirect register/device addressing (<c>rr*</c>, <c>dr*</c>, <c>rsp</c>, <c>rra</c>).</summary>
 	public static bool IsIndirectOperand(string token) {
 		if (string.IsNullOrEmpty(token) || token.Length < 3) return false;
-		return (token[0] == 'r' && token[1] == 'r') || (token[0] == 'd' && token[1] == 'r');
+		if (token[0] != 'r' && token[0] != 'd') return false;
+		for (int i = 1; i < token.Length; i++) {
+			if (TryParseRegister(token.Substring(i), out _)) return true;
+			if (token[i] != 'r') return false;
+		}
+		return false;
 	}
 
 	/// <summary>Returns <c>true</c> for direct device tokens (<c>db</c>, <c>d0</c>..<c>d5</c>).</summary>

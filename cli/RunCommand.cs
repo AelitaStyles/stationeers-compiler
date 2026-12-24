@@ -61,7 +61,7 @@ internal static class RunCommand {
 			vm.RunTicks(opts.Ticks);
 			PrintVmState(vm);
 			return 0;
-		} catch (Exception ex) when (ex is InvalidOperationException || ex is IndexOutOfRangeException) {
+		} catch (Exception ex) when (ex is InvalidOperationException || ex is IndexOutOfRangeException || ex is NotSupportedException) {
 			Console.Error.WriteLine($"runtime error: {ex.Message}");
 			return 1;
 		}
@@ -89,7 +89,7 @@ internal static class RunCommand {
 			vmBase.RunTicks(opts.Ticks);
 			vmOpt.RunTicks(opts.Ticks);
 			return CompareWriteTraces(vmBase, vmOpt, baseline.LineCount, optimised.LineCount);
-		} catch (Exception ex) when (ex is InvalidOperationException || ex is IndexOutOfRangeException) {
+		} catch (Exception ex) when (ex is InvalidOperationException || ex is IndexOutOfRangeException || ex is NotSupportedException) {
 			Console.Error.WriteLine($"runtime error: {ex.Message}");
 			return 1;
 		}
