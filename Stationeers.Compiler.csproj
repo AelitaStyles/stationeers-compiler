@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Copyright (c) 2026 Aelita Styles
+  Forked/evolved from IC10 minification and token classification concepts in
+  StationeersIC10Editor by aproposmath (https://github.com/aproposmath/StationeersIC10Editor)
+  SPDX-License-Identifier: MIT
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>Stationeers.Compiler</RootNamespace>
+		<AssemblyName>Stationeers.Compiler</AssemblyName>
+		<DefaultItemExcludes>$(DefaultItemExcludes);cli/**;tests/**</DefaultItemExcludes>
+	</PropertyGroup>
+	<ItemGroup>
+		<InternalsVisibleTo Include="Stationeers.Compiler.Tests" />
+		<InternalsVisibleTo Include="ic10c" />
+	</ItemGroup>
+</Project>

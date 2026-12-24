@@ -1,0 +1,15 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+	<!--
+		Shared source-package import for Stationeers Compiler (IC10 compiler, syntax highlighter, and linter).
+		Compiles directly into the consuming mod's assembly with zero extra Workshop dependencies
+		and zero BepInEx assembly-version collisions.
+
+		Usage in your mod's .csproj:
+			<Import Project="../stationeers-compiler/StationeersCompiler.props" />
+	-->
+	<ItemGroup>
+		<Compile Include="$(MSBuildThisFileDirectory)src/**/*.cs"
+		         Exclude="$(MSBuildThisFileDirectory)src/Vm/**/*.cs"
+		         LinkBase="StationeersCompiler" />
+	</ItemGroup>
+</Project>
