@@ -85,35 +85,22 @@ public sealed class Ic10SymbolInfo {
 	}
 }
 
-/// <summary>Token text paired with its exact 1-based start column on the source line.</summary>
-internal readonly struct Ic10TokenSpan {
-	public readonly string Text;
-	public readonly int StartCol;
-
-	public Ic10TokenSpan(string text, int startCol) {
-		Text = text;
-		StartCol = startCol;
-	}
-
-	public int EndCol => StartCol + Text.Length;
-}
-
 /// <summary>
 /// Pure C# IC10 static analyser and symbol extractor shared by the CLI linter and LSP server.
 /// </summary>
 public static class Ic10Linter {
 	/// <summary>Returns <c>true</c> if <paramref name="opcode"/> is a recognised IC10 instruction or directive.</summary>
-	public static bool IsKnownOpcode(string opcode) => KnownOpcodeCatalog.Contains(opcode);
+	public static bool IsKnownOpcode(string opcode) => Ic10Isa.IsKnownOpcode(opcode);
 
 	/// <summary>Returns all known IC10 opcodes and directives.</summary>
-	public static IReadOnlyList<string> GetAllKnownOpcodes() => KnownOpcodeCatalog.All;
+	public static IReadOnlyList<string> GetAllKnownOpcodes() => Ic10Isa.AllKnownOpcodes;
 
 	/// <summary>Extracts labels, <c>define</c> constants, and <c>alias</c> declarations from <paramref name="source"/>.</summary>
 	public static List<Ic10SymbolInfo> ExtractSymbols(string source) {
 		List<Ic10SymbolInfo> symbols = new();
 		if (string.IsNullOrEmpty(source)) return symbols;
 
-		string[] lines = SplitLines(source);
+		string[] lines = Ic10Lexer.SplitLines(source);
 		for (int i = 0; i < lines.Length; i++) {
 			TryExtractLineSymbol(lines[i], i + 1, symbols);
 		}
@@ -125,16 +112,19 @@ public static class Ic10Linter {
 		string source,
 		string fileName = "<stdin>",
 		Ic10ChipProfile profile = null,
-		Func<string, string> includeResolver = null
+		Func<string, string> includeResolver = null,
+		bool includeBudgetChecks = true
 	) {
 		Ic10ChipProfile target = profile ?? Ic10ChipProfile.Vanilla;
 		List<Ic10Diagnostic> diagnostics = new();
 		string safeSource = source ?? string.Empty;
-		string[] lines = SplitLines(safeSource);
+		string[] lines = Ic10Lexer.SplitLines(safeSource);
 
 		LintState state = new(fileName, target, diagnostics);
 		ScanSourceLines(lines, state);
-		Ic10LinterBudgetChecks.CheckExpandedAndBudget(safeSource, fileName, target, includeResolver, state);
+		if (includeBudgetChecks) {
+			Ic10LinterBudgetChecks.CheckExpandedAndBudget(safeSource, fileName, target, includeResolver, state);
+		}
 		ReportUnusedDeclarations(state);
 
 		return diagnostics;
@@ -148,25 +138,20 @@ public static class Ic10Linter {
 			string raw = lines[i];
 			CheckLineLength(raw, lineNo, state);
 
-			if (IsIncludeDirective(raw)) {
+			if (Ic10Lexer.IsIncludeDirective(raw)) {
 				afterUnconditionalJump = false;
 				continue;
 			}
-			if (!StripCommentAndCheckQuotes(raw, out string code)) {
+			if (!Ic10Lexer.StripCommentAndCheckQuotes(raw, out string code)) {
 				state.Add("IC001", Ic10DiagnosticSeverity.Error, lineNo, 1, raw.Length + 1, "Unclosed quote.");
 				continue;
 			}
 
-			List<Ic10TokenSpan> tokens = TokeniseWithSpans(code);
+			List<Ic10TokenSpan> tokens = Ic10Lexer.TokeniseWithSpans(code);
 			if (tokens.Count == 0) continue;
 
 			afterUnconditionalJump = InspectCodeLine(tokens, lineNo, afterUnconditionalJump, state);
 		}
-	}
-
-	private static bool IsIncludeDirective(string raw) {
-		string trimmed = raw.TrimStart();
-		return trimmed.StartsWith("#include", StringComparison.OrdinalIgnoreCase);
 	}
 
 	private static void CheckLineLength(string raw, int lineNo, LintState state) {
@@ -238,7 +223,7 @@ public static class Ic10Linter {
 
 	private static void CheckStackAddress(List<Ic10TokenSpan> tokens, int lineNo, LintState state) {
 		if (!TryExtractStackAddressToken(tokens, out Ic10TokenSpan addrTok)) return;
-		if (!double.TryParse(addrTok.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out double addr)) return;
+		if (!Ic10Lexer.TryParseLiteral(addrTok.Text, out double addr)) return;
 		if (double.IsNaN(addr) || double.IsInfinity(addr) || addr < 0.0 || addr >= state.Profile.StackSize) {
 			state.Add(
 				"IC003",
@@ -277,8 +262,7 @@ public static class Ic10Linter {
 		if (string.IsNullOrEmpty(token)) return false;
 		if (Ic10Isa.TryParseRegister(token, out _) || Ic10Isa.IsIndirectOperand(token)) return false;
 		if (Ic10Isa.BuiltinConstants.ContainsKey(token)) return false;
-		if (double.TryParse(token, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) return false;
-		if (token.StartsWith("$", StringComparison.Ordinal) || token.StartsWith("%", StringComparison.Ordinal)) return false;
+		if (Ic10Lexer.TryParseLiteral(token, out _)) return false;
 		return true;
 	}
 
@@ -299,8 +283,8 @@ public static class Ic10Linter {
 	}
 
 	private static void TryExtractLineSymbol(string rawLine, int lineNo, List<Ic10SymbolInfo> symbols) {
-		if (!StripCommentAndCheckQuotes(rawLine, out string code)) return;
-		List<Ic10TokenSpan> tokens = TokeniseWithSpans(code);
+		if (!Ic10Lexer.StripCommentAndCheckQuotes(rawLine, out string code)) return;
+		List<Ic10TokenSpan> tokens = Ic10Lexer.TokeniseWithSpans(code);
 		if (tokens.Count == 0) return;
 
 		AddSymbolFromTokens(tokens, lineNo, symbols);
@@ -318,54 +302,6 @@ public static class Ic10Linter {
 			symbols.Add(new Ic10SymbolInfo(tokens[1].Text, kind, tokens[2].Text, lineNo, tokens[1].StartCol));
 		}
 	}
-
-	internal static bool StripCommentAndCheckQuotes(string line, out string code) {
-		bool inQuotes = false;
-		int codeEnd = line.Length;
-		for (int i = 0; i < line.Length; i++) {
-			char c = line[i];
-			if (c == '"') {
-				inQuotes = !inQuotes;
-			} else if (c == '#' && !inQuotes) {
-				codeEnd = i;
-				break;
-			}
-		}
-		code = line.Substring(0, codeEnd);
-		return !inQuotes;
-	}
-
-	internal static List<Ic10TokenSpan> TokeniseWithSpans(string line) {
-		List<Ic10TokenSpan> tokens = new();
-		int i = 0;
-		while (i < line.Length) {
-			while (i < line.Length && (line[i] == ' ' || line[i] == '\t')) i++;
-			if (i >= line.Length) break;
-
-			int start = i;
-			i = AdvanceTokenEnd(line, i);
-			tokens.Add(new Ic10TokenSpan(line.Substring(start, i - start), start + 1));
-		}
-		return tokens;
-	}
-
-	private static int AdvanceTokenEnd(string line, int start) {
-		bool inQuotes = false;
-		int i = start;
-		while (i < line.Length) {
-			char c = line[i];
-			if (c == '"') {
-				inQuotes = !inQuotes;
-			} else if (!inQuotes && (c == ' ' || c == '\t')) {
-				break;
-			}
-			i++;
-		}
-		return i;
-	}
-
-	private static string[] SplitLines(string source) =>
-		source.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
 
 	internal sealed class LintState {
 		public string FileName { get; }
@@ -425,9 +361,9 @@ internal static class Ic10LinterBudgetChecks {
 		for (int i = 0; i < expanded.Count; i++) {
 			Ic10Preprocessor.RawLine raw = expanded[i];
 			if (string.Equals(raw.Origin.File, rootFileName, StringComparison.Ordinal)) continue;
-			if (!Ic10Linter.StripCommentAndCheckQuotes(raw.RawText, out string code)) continue;
+			if (!Ic10Lexer.StripCommentAndCheckQuotes(raw.RawText, out string code)) continue;
 
-			List<Ic10TokenSpan> tokens = Ic10Linter.TokeniseWithSpans(code);
+			List<Ic10TokenSpan> tokens = Ic10Lexer.TokeniseWithSpans(code);
 			if (tokens.Count == 0) continue;
 
 			RecordIncludedLine(tokens, state);
@@ -463,28 +399,4 @@ internal static class Ic10LinterBudgetChecks {
 				$"Output is {emitted.ByteCount} bytes (limit {profile.MaxBytes}).");
 		}
 	}
-}
-
-/// <summary>Canonical catalog of recognised IC10 opcodes and directives.</summary>
-internal static class KnownOpcodeCatalog {
-	public static readonly string[] All = {
-		"abs", "acos", "add", "alias", "and", "asin", "atan", "atan2",
-		"bap", "bapal", "bapz", "bapzal", "bdns", "bdnsal", "bdnvl", "bdnvs", "bdse", "bdseal",
-		"beq", "beqal", "beqz", "beqzal", "bge", "bgeal", "bgez", "bgezal", "bgt", "bgtal", "bgtz", "bgtzal",
-		"ble", "bleal", "blez", "blezal", "blt", "bltal", "bltz", "bltzal", "bna", "bnaal", "bnan", "bnaz", "bnazal",
-		"bne", "bneal", "bnez", "bnezal",
-		"brap", "brapz", "brdns", "brdse", "breq", "breqz", "brge", "brgez", "brgt", "brgtz",
-		"brle", "brlez", "brlt", "brltz", "brna", "brnan", "brnaz", "brne", "brnez",
-		"ceil", "clamp", "clr", "clrd", "cos", "define", "div", "exp", "ext", "floor",
-		"get", "getd", "hcf", "ins", "j", "jal", "jr", "l", "lb", "lbn", "lbns", "lbs", "ld", "lerp", "log", "lr", "ls",
-		"max", "min", "mod", "move", "mul", "nor", "not", "or", "peek", "poke", "pop", "pow", "push", "put", "putd",
-		"rand", "rmap", "rol", "ror", "round", "s", "sap", "sapz", "sb", "sbn", "sbs", "sd", "sdns", "sdse",
-		"select", "seq", "seqz", "sge", "sgez", "sgn", "sgt", "sgtz", "sin", "sla", "sle", "sleep", "slez", "sll",
-		"slt", "sltz", "sna", "snan", "snanz", "snaz", "sne", "snez", "sqrt", "sra", "srl", "ss", "sub",
-		"tan", "trunc", "xor", "yield"
-	};
-
-	private static readonly HashSet<string> Lookup = new(All, StringComparer.Ordinal);
-
-	public static bool Contains(string opcode) => !string.IsNullOrEmpty(opcode) && Lookup.Contains(opcode);
 }

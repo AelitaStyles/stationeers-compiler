@@ -1,6 +1,20 @@
+# Build outputs
 bin/
 obj/
+TestResults/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# IDE & editor files
 .vs/
+.idea/
+.vscode/
 *.user
 *.suo
-TestResults/
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db

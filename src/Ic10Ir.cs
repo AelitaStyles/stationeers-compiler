@@ -27,6 +27,7 @@ internal sealed class Ic10Operand {
 
 	public bool IsRegister0To15 => Kind == Ic10OperandKind.Register && RegisterIndex >= 0 && RegisterIndex <= 15;
 	public bool IsNumber => Kind == Ic10OperandKind.Number;
+	public bool IsScalar => IsNumber || Kind == Ic10OperandKind.Register;
 
 	/// <summary>Returns a deep copy of this operand.</summary>
 	public Ic10Operand Clone() => new() {
@@ -41,11 +42,7 @@ internal sealed class Ic10Operand {
 	public static Ic10Operand FromRegister(int index, string suffix = "") => new() {
 		Kind = Ic10OperandKind.Register,
 		RegisterIndex = index,
-		Text = index switch {
-			16 => "sp",
-			17 => "ra",
-			_ => "r" + index.ToString(CultureInfo.InvariantCulture)
-		},
+		Text = Ic10Isa.FormatRegisterName(index),
 		Suffix = suffix ?? string.Empty
 	};
 
@@ -83,6 +80,14 @@ internal sealed class Ic10Instruction {
 	public string LabelName { get; set; }
 
 	public bool IsLabel => !string.IsNullOrEmpty(LabelName);
+
+	/// <summary>Returns <c>true</c> if this instruction is a subroutine return jump (<c>j ra</c>).</summary>
+	public bool IsReturnJump =>
+		!IsLabel
+		&& Opcode == "j"
+		&& Args.Count == 1
+		&& Args[0].Kind == Ic10OperandKind.Register
+		&& Args[0].RegisterIndex == Ic10Isa.RegRa;
 
 	/// <summary>Returns a deep copy of this instruction and all its operands.</summary>
 	public Ic10Instruction Clone() {
@@ -146,6 +151,14 @@ internal sealed class Ic10Program {
 	public bool HasDynamicJumps { get; set; }
 	/// <summary>Number of stack slots reserved at addresses <c>0..N-1</c> by compiler-generated LUTs.</summary>
 	public int CompilerAllocatedStackSlots { get; set; }
+
+	private int _inlineLabelCounter;
+	private int _outlineLabelCounter;
+	private int _transformLabelCounter;
+
+	public int NextInlineLabelId() => ++_inlineLabelCounter;
+	public int NextOutlineLabelId() => ++_outlineLabelCounter;
+	public int NextTransformLabelId() => ++_transformLabelCounter;
 }
 
 /// <summary>Static IC10 ISA metadata covering opcodes, purity, inversions, zero variants, and constants.</summary>
@@ -153,6 +166,50 @@ internal static class Ic10Isa {
 	public const int RegSp = 16;
 	public const int RegRa = 17;
 	public const uint AllGeneralRegistersMask = 0xFFFFu; // r0..r15
+
+	/// <summary>Canonical catalog of recognised IC10 opcodes and directives.</summary>
+	public static readonly string[] AllKnownOpcodes = {
+		"abs", "acos", "add", "alias", "and", "asin", "atan", "atan2",
+		"bap", "bapal", "bapz", "bapzal", "bdns", "bdnsal", "bdnvl", "bdnvs", "bdse", "bdseal",
+		"beq", "beqal", "beqz", "beqzal", "bge", "bgeal", "bgez", "bgezal", "bgt", "bgtal", "bgtz", "bgtzal",
+		"ble", "bleal", "blez", "blezal", "blt", "bltal", "bltz", "bltzal", "bna", "bnaal", "bnan", "bnaz", "bnazal",
+		"bne", "bneal", "bnez", "bnezal",
+		"brap", "brapz", "brdns", "brdse", "breq", "breqz", "brge", "brgez", "brgt", "brgtz",
+		"brle", "brlez", "brlt", "brltz", "brna", "brnan", "brnaz", "brne", "brnez",
+		"ceil", "clamp", "clr", "clrd", "cos", "define", "div", "exp", "ext", "floor",
+		"get", "getd", "hcf", "ins", "j", "jal", "jr", "l", "lb", "lbn", "lbns", "lbs", "ld", "lerp", "log", "lr", "ls",
+		"max", "min", "mod", "move", "mul", "nor", "not", "or", "peek", "poke", "pop", "pow", "push", "put", "putd",
+		"rand", "rmap", "rol", "ror", "round", "s", "sap", "sapz", "sb", "sbn", "sbs", "sd", "sdns", "sdse",
+		"select", "seq", "seqz", "sge", "sgez", "sgn", "sgt", "sgtz", "sin", "sla", "sle", "sleep", "slez", "sll",
+		"slt", "sltz", "sna", "snan", "snanz", "snaz", "sne", "snez", "sqrt", "sra", "srl", "ss", "sub",
+		"tan", "trunc", "xor", "yield"
+	};
+
+	private static readonly HashSet<string> KnownOpcodesLookup = new(AllKnownOpcodes, StringComparer.Ordinal);
+
+	public static readonly HashSet<string> BooleanOps = new(StringComparer.Ordinal) {
+		"seq", "sne", "slt", "sgt", "sle", "sge", "sap", "sna",
+		"seqz", "snez", "sltz", "sgtz", "slez", "sgez", "sapz", "snaz",
+		"snan", "snanz"
+	};
+
+	public static readonly HashSet<string> CommutativeGvnOps = new(StringComparer.Ordinal) {
+		"add", "mul", "min", "max", "and", "or", "xor", "nor", "seq", "sne"
+	};
+
+	public static readonly HashSet<string> StackOps = new(StringComparer.Ordinal) {
+		"push", "pop", "peek", "poke", "get", "put", "getd", "putd", "clr", "clrd"
+	};
+
+	/// <summary>Returns <c>true</c> if <paramref name="opcode"/> is a recognised IC10 instruction or directive.</summary>
+	public static bool IsKnownOpcode(string opcode) => !string.IsNullOrEmpty(opcode) && KnownOpcodesLookup.Contains(opcode);
+
+	/// <summary>Formats a canonical register index as its IC10 mnemonic (<c>r0..r15</c>, <c>sp</c>, or <c>ra</c>).</summary>
+	public static string FormatRegisterName(int regIndex) => regIndex switch {
+		RegSp => "sp",
+		RegRa => "ra",
+		_ => "r" + regIndex.ToString(CultureInfo.InvariantCulture)
+	};
 
 	public static readonly Dictionary<string, double> BuiltinConstants = new(StringComparer.Ordinal) {
 		["pi"] = Math.PI,
@@ -361,11 +418,101 @@ internal static class Ic10Isa {
 	/// <summary>Returns <c>true</c> if <paramref name="value"/> is exact zero (<c>0.0</c> or <c>-0.0</c>).</summary>
 	public static bool IsZero(double value) => AreNumbersEqual(value, 0.0);
 
+	/// <summary>Matches Stationeers <c>ProgrammableChip</c> approximate equality (<c>sap</c>/<c>bap</c>).</summary>
+	public static bool IsApprox(double a, double b, double c) =>
+		Math.Abs(a - b) <= Math.Max(c * Math.Max(Math.Abs(a), Math.Abs(b)), double.Epsilon * 8.0);
+
+	/// <summary>Normalises relative (<c>br*</c>) and link (<c>*al</c>) conditional branch opcodes to their canonical <c>b*</c> predicate form.</summary>
+	public static string NormaliseBranchOpcode(string op) {
+		if (string.IsNullOrEmpty(op)) return string.Empty;
+		string result = op;
+		if (result.Length > 2 && result[0] == 'b' && result[1] == 'r') {
+			result = "b" + result.Substring(2);
+		}
+		if (result.Length > 3 && result.EndsWith("al", StringComparison.Ordinal)) {
+			result = result.Substring(0, result.Length - 2);
+		}
+		return result;
+	}
+
+	private static readonly Dictionary<string, Func<double, bool>> UnaryBranchPredicates = new(StringComparer.Ordinal) {
+		["beqz"] = a => IsZero(a),
+		["bnez"] = a => !IsZero(a),
+		["bltz"] = a => a < 0.0,
+		["bgtz"] = a => a > 0.0,
+		["blez"] = a => a <= 0.0,
+		["bgez"] = a => a >= 0.0,
+		["bnan"] = a => double.IsNaN(a)
+	};
+
+	private static readonly Dictionary<string, Func<double, double, bool>> BinaryBranchPredicates = new(StringComparer.Ordinal) {
+		["beq"] = (a, b) => AreNumbersEqual(a, b),
+		["bne"] = (a, b) => !AreNumbersEqual(a, b),
+		["blt"] = (a, b) => a < b,
+		["bgt"] = (a, b) => a > b,
+		["ble"] = (a, b) => a <= b,
+		["bge"] = (a, b) => a >= b,
+		["bapz"] = (a, c) => IsApprox(a, 0.0, c),
+		["bnaz"] = (a, c) => !IsApprox(a, 0.0, c)
+	};
+
+	private static readonly Dictionary<string, Func<double, double, double, bool>> TernaryBranchPredicates = new(StringComparer.Ordinal) {
+		["bap"] = (a, b, c) => IsApprox(a, b, c),
+		["bna"] = (a, b, c) => !IsApprox(a, b, c)
+	};
+
+	/// <summary>Evaluates any unary conditional branch opcode (<c>b*z</c>/<c>br*z</c>/<c>b*zal</c>/<c>bnan</c>).</summary>
+	public static bool TryEvalUnaryBranch(string op, double a, out bool taken) {
+		taken = false;
+		if (!UnaryBranchPredicates.TryGetValue(NormaliseBranchOpcode(op), out Func<double, bool> pred)) return false;
+		taken = pred(a);
+		return true;
+	}
+
+	/// <summary>Evaluates any binary conditional branch opcode (<c>beq</c>..<c>bge</c>, <c>bapz</c>/<c>bnaz</c>, and relative/link forms).</summary>
+	public static bool TryEvalBinaryBranch(string op, double a, double b, out bool taken, bool includeApprox = true) {
+		taken = false;
+		string norm = NormaliseBranchOpcode(op);
+		if (!includeApprox && (norm == "bapz" || norm == "bnaz")) return false;
+		if (!BinaryBranchPredicates.TryGetValue(norm, out Func<double, double, bool> pred)) return false;
+		taken = pred(a, b);
+		return true;
+	}
+
+	/// <summary>Evaluates any ternary conditional branch opcode (<c>bap</c>/<c>bna</c> and relative/link forms).</summary>
+	public static bool TryEvalTernaryBranch(string op, double a, double b, double c, out bool taken) {
+		taken = false;
+		if (!TernaryBranchPredicates.TryGetValue(NormaliseBranchOpcode(op), out Func<double, double, double, bool> pred)) return false;
+		taken = pred(a, b, c);
+		return true;
+	}
+
 	private static double BoolToDouble(bool cond) => cond ? 1.0 : 0.0;
 	private static double? EvalSqrt(double a) => a >= 0.0 ? Math.Sqrt(a) : null;
 	private static double? EvalAsin(double a) => a >= -1.0 && a <= 1.0 ? Math.Asin(a) : null;
 	private static double? EvalAcos(double a) => a >= -1.0 && a <= 1.0 ? Math.Acos(a) : null;
 	private static double? EvalLog(double a) => a > 0.0 ? Math.Log(a) : null;
+
+	private static readonly Dictionary<string, Func<double, double>> RuntimeUnaryOverrides = new(StringComparer.Ordinal) {
+		["move"] = a => a,
+		["sqrt"] = a => Math.Sqrt(a),
+		["asin"] = a => Math.Asin(a),
+		["acos"] = a => Math.Acos(a),
+		["log"] = a => Math.Log(a)
+	};
+
+	private static readonly Dictionary<string, Func<double, double, double>> RuntimeBinaryOverrides = new(StringComparer.Ordinal) {
+		["div"] = (a, b) => a / b,
+		["mod"] = EvalModUnchecked
+	};
+
+	private static readonly Dictionary<string, Func<double, double, double, double>> TernaryEvaluators = new(StringComparer.Ordinal) {
+		["select"] = (a, b, c) => !IsZero(a) ? b : c,
+		["clamp"] = (a, b, c) => Math.Min(Math.Max(a, b), c),
+		["lerp"] = (a, b, c) => a + (b - a) * Math.Max(0.0, Math.Min(1.0, c)),
+		["sap"] = (a, b, c) => BoolToDouble(IsApprox(a, b, c)),
+		["sna"] = (a, b, c) => BoolToDouble(!IsApprox(a, b, c))
+	};
 
 	private static readonly Dictionary<string, Func<double, double?>> UnaryEvaluators = new(StringComparer.Ordinal) {
 		["abs"] = a => Math.Abs(a),
@@ -426,15 +573,20 @@ internal static class Ic10Isa {
 		return 0.0;
 	}
 
-	private static double? EvalMod(double a, double b) {
-		if (IsZero(b)) return null;
+	private static double EvalModUnchecked(double a, double b) {
 		double m = a % b;
 		return m < 0.0 ? m + Math.Abs(b) : m;
 	}
 
+	private static double? EvalMod(double a, double b) => IsZero(b) ? null : EvalModUnchecked(a, b);
+
 	/// <summary>Evaluates a pure unary IC10 operation matching Stationeers <c>ProgrammableChip</c> semantics.</summary>
-	public static bool TryEvalUnary(string op, double a, out double result) {
+	public static bool TryEvalUnary(string op, double a, out double result, bool allowDomainErrors = false) {
 		result = 0.0;
+		if (allowDomainErrors && RuntimeUnaryOverrides.TryGetValue(op, out Func<double, double> runtimeEval)) {
+			result = runtimeEval(a);
+			return true;
+		}
 		if (!UnaryEvaluators.TryGetValue(op, out Func<double, double?> eval)) return false;
 		double? val = eval(a);
 		if (!val.HasValue) return false;
@@ -443,8 +595,12 @@ internal static class Ic10Isa {
 	}
 
 	/// <summary>Evaluates a pure binary IC10 operation matching Stationeers <c>ProgrammableChip</c> semantics.</summary>
-	public static bool TryEvalBinary(string op, double a, double b, out double result) {
+	public static bool TryEvalBinary(string op, double a, double b, out double result, bool allowDomainErrors = false) {
 		result = 0.0;
+		if (allowDomainErrors && RuntimeBinaryOverrides.TryGetValue(op, out Func<double, double, double> runtimeEval)) {
+			result = runtimeEval(a, b);
+			return true;
+		}
 		if (!BinaryEvaluators.TryGetValue(op, out Func<double, double, double?> eval)) return false;
 		double? val = eval(a, b);
 		if (!val.HasValue) return false;
@@ -453,13 +609,11 @@ internal static class Ic10Isa {
 	}
 
 	/// <summary>Evaluates a pure ternary IC10 operation matching Stationeers <c>ProgrammableChip</c> semantics.</summary>
-	public static bool TryEvalTernary(string op, double a, double b, double c, out double result) {
+	public static bool TryEvalTernary(string op, double a, double b, double c, out double result, bool includeApprox = false) {
 		result = 0.0;
-		switch (op) {
-			case "select": result = !IsZero(a) ? b : c; return true;
-			case "clamp": result = Math.Min(Math.Max(a, b), c); return true;
-			case "lerp": result = a + (b - a) * Math.Max(0.0, Math.Min(1.0, c)); return true;
-			default: return false;
-		}
+		if (!includeApprox && (op == "sap" || op == "sna")) return false;
+		if (!TernaryEvaluators.TryGetValue(op, out Func<double, double, double, double> eval)) return false;
+		result = eval(a, b, c);
+		return true;
 	}
 }

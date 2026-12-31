@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a defect, regression, or edge case in this kit.
+labels: ["bug"]
+body:
+  - type: input
+    id: kit-version
+    attributes:
+      label: Kit tag or commit
+      placeholder: e.g. v2.0.0 or 94c36e2
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: Stationeers / LaunchPad / target context
+      description: Game version, LaunchPadBooster version, and whether this occurs on client, listen server, or headless dedicated server.
+      placeholder: e.g. Stationeers 0.2.5500, headless dedicated server
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Expected vs actual behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal repro / call site
+      description: Calling code, Harmony patch order, or unit test case.
+      render: csharp
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Stack trace / log excerpt
+      description: Optional. Relevant exception or Player.log lines.
+    validations:
+      required: false

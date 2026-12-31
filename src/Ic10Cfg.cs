@@ -104,6 +104,25 @@ internal static class Ic10Cfg {
 		return summaries;
 	}
 
+	/// <summary>Returns <c>true</c> if <paramref name="labelName"/> appears among the contiguous labels starting at <paramref name="startIndex"/>.</summary>
+	public static bool HasImmediateFollowingLabel(List<Ic10Instruction> insns, int startIndex, string labelName) {
+		for (int i = startIndex; i < insns.Count && insns[i].IsLabel; i++) {
+			if (string.Equals(insns[i].LabelName, labelName, StringComparison.Ordinal)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// <summary>Counts non-label executable instructions in <paramref name="insns"/>.</summary>
+	public static int CountRealInstructions(List<Ic10Instruction> insns) {
+		int count = 0;
+		for (int i = 0; i < insns.Count; i++) {
+			if (!insns[i].IsLabel) count++;
+		}
+		return count;
+	}
+
 	/// <summary>Counts label references across all operands in <paramref name="insns"/>.</summary>
 	public static Dictionary<string, int> CountLabelReferences(List<Ic10Instruction> insns) {
 		Dictionary<string, int> counts = new(StringComparer.Ordinal);
@@ -143,12 +162,6 @@ internal static class Ic10Cfg {
 
 	private static bool IsYieldBoundary(Ic10Instruction insn) =>
 		!insn.IsLabel && (insn.Opcode == "yield" || insn.Opcode == "sleep");
-
-	private static bool IsReturnJump(Ic10Instruction insn) =>
-		insn.Opcode == "j"
-		&& insn.Args.Count == 1
-		&& insn.Args[0].Kind == Ic10OperandKind.Register
-		&& insn.Args[0].RegisterIndex == Ic10Isa.RegRa;
 
 	private static List<int> CollectCallReturnSites(List<Ic10Instruction> insns) {
 		List<int> callReturnSites = new();
@@ -190,7 +203,7 @@ internal static class Ic10Cfg {
 		}
 		if (insn.Opcode == "hcf") return;
 
-		if (IsReturnJump(insn)) {
+		if (insn.IsReturnJump) {
 			AddAllUnique(succ, callReturnSites);
 			return;
 		}
@@ -371,7 +384,7 @@ internal static class Ic10Cfg {
 			int cur = queue.Dequeue();
 			Ic10Instruction insn = insns[cur];
 			if (!insn.IsLabel) {
-				if (IsReturnJump(insn)) continue;
+				if (insn.IsReturnJump) continue;
 				if (Ic10Isa.IsCall(insn.Opcode)) {
 					summary = default;
 					return false;

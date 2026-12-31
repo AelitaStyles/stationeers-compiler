@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Overview | Stationeers Compiler</title>
+	<meta name="description" content="Optimising IC10 compiler, TMP syntax highlighter, linter, reference VM, and CLI/LSP (ic10c) for Stationeers.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Compiler</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html" aria-current="page">Overview</a></li>
+					<li><a href="./compiler.html">Compiler</a></li>
+					<li><a href="./vm.html">Reference VM</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+	<main class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#api-modules">API modules</a></li>
+				<li><a href="#components">Components</a></li>
+				<li><a href="#mod-import">Mod Import</a></li>
+				<li><a href="#build-test">Build &amp; Test</a></li>
+			</ul>
+		</aside>
+		<div class="page-content">
+			<section class="page-intro">
+				<h1 id="main-content" tabindex="-1">Stationeers Compiler</h1>
+				<p class="lead">Optimising IC10 compiler, TMP syntax highlighter, linter, reference VM, and CLI/LSP (<code>ic10c</code>) for Stationeers.</p>
+			</section>
+			<section>
+				<h2 id="api-modules">API modules</h2>
+				<div tabindex="0" role="region" aria-labelledby="modules-caption" class="table-wrapper">
+					<table>
+						<caption id="modules-caption">Public types in Stationeers Compiler</caption>
+						<thead><tr><th scope="col">Module</th><th scope="col">Type</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10chip-profile"><code>Ic10ChipProfile</code></a></td>
+								<td data-label="Summary">Hardware limits for a target Stationeers programmable chip profile.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10compile-result"><code>Ic10CompileResult</code></a></td>
+								<td data-label="Summary">Result of preprocessing and optionally optimising an IC10 script.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10compiler"><code>Ic10Compiler</code></a></td>
+								<td data-label="Summary">Multi-pass optimising IC10 compiler driver with fast-preview vs full-export modes and a hard 1024-line / 32768-byte guardrail for modded chips.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10diagnostic"><code>Ic10Diagnostic</code></a></td>
+								<td data-label="Summary">Structured diagnostic produced by <code>Ic10Linter</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10diagnostic-severity"><code>Ic10DiagnosticSeverity</code></a></td>
+								<td data-label="Summary">Severity level for an <code>Ic10Diagnostic</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10linter"><code>Ic10Linter</code></a></td>
+								<td data-label="Summary">Pure C# IC10 static analyser and symbol extractor shared by the CLI linter and LSP server.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10source-location"><code>Ic10SourceLocation</code></a></td>
+								<td data-label="Summary">Original source file and 1-based line number for an emitted IC10 output line.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10source-map"><code>Ic10SourceMap</code></a></td>
+								<td data-label="Summary">Maps 0-based emitted IC10 chip line numbers back to their original source file and 1-based line.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10symbol-info"><code>Ic10SymbolInfo</code></a></td>
+								<td data-label="Summary">Symbol declaration located in an IC10 source document.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10symbol-kind"><code>Ic10SymbolKind</code></a></td>
+								<td data-label="Summary">Kind of top-level IC10 symbol extracted from source text.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10syntax-highlighter"><code>Ic10SyntaxHighlighter</code></a></td>
+								<td data-label="Summary">Single-pass IC10 syntax highlighter emitting TextMeshPro <code>&lt;color=#...&gt;</code> markup in a restrained terminal palette while preserving exact 1:1 visible character counts and line breaks.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./vm.html">Reference VM</a></td>
+								<td data-label="Type"><a href="./vm.html#ic10reference-vm"><code>Ic10ReferenceVm</code></a></td>
+								<td data-label="Summary">Deterministic in-process IC10 virtual machine used to verify semantic equivalence between unminified and optimised compiler outputs across multi-tick execution.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<p>Forked from the IC10 minification and tokenisation logic in <a href="https://github.com/aproposmath/StationeersIC10Editor">StationeersIC10Editor</a> by <a href="https://github.com/aproposmath">aproposmath</a> (MIT).</p>
+				<h2 id="components">Components</h2>
+				<ul>
+					<li><code>src/</code>: <code>net48</code>-compatible library (<code>Stationeers.Compiler</code>). <code>#include</code> preprocessor, CFG/SSA/dataflow/peephole/e-graph passes, loop unrolling, switch-to-<code>poke</code> LUT lowering, block outlining, register allocator, source maps, <code>Ic10SyntaxHighlighter</code>, <code>Ic10Linter</code>, and <code>Ic10ChipProfile</code>.</li>
+					<li><code>src/Vm/</code>: <code>Ic10ReferenceVm</code> for deterministic multi-tick execution and differential testing.</li>
+					<li><code>cli/</code>: <code>ic10c</code> (<code>net10.0</code>, <code>RollForward=Major</code>):</li>
+					<li><code>ic10c compile &lt;file|-&gt; [-o &lt;out&gt;] [--no-minify] [--fast] [--chip &lt;name&gt;] [-I &lt;dir&gt;] [--stats] [--sourcemap]</code></li>
+					<li><code>ic10c lint &lt;file...|-&gt; [--chip &lt;name&gt;] [-I &lt;dir&gt;] [--json] [--strict]</code></li>
+					<li><code>ic10c run &lt;file|-&gt; [--ticks N] [--compile] [--verify] [--chip &lt;name&gt;] [--device d0:Prop=Val]</code></li>
+					<li><code>ic10c lsp [--chip &lt;name&gt;] [-I &lt;dir&gt;]</code> (JSON-RPC 2.0 over stdio: diagnostics, hover, definition, document symbols, completion)</li>
+					<li><code>tests/</code>: xUnit suite covering compiler passes, VM equivalence, linter, and LSP.</li>
+				</ul>
+				<p>Chip profiles: <code>vanilla</code>, <code>ic08</code>, <code>ic10</code>, <code>ic8s</code>, <code>ic20</code>, <code>ic1s</code>, <code>ic2s</code>, <code>ic1x</code>.</p>
+				<h2 id="mod-import">Mod Import</h2>
+				<p>Source-links <code>src/</code> (excluding <code>src/Vm/</code>) directly into a <code>net48</code> mod assembly:</p>
+<pre><code>&lt;Import Project=&quot;../stationeers-compiler/StationeersCompiler.props&quot; /&gt;
+</code></pre>
+				<h2 id="build-test">Build &amp; Test</h2>
+<pre><code>dotnet build Stationeers.Compiler.csproj -c Release
+dotnet build cli/Stationeers.Compiler.Cli.csproj -c Release
+dotnet test tests/Stationeers.Compiler.Tests.csproj -c Release
+</code></pre>
+			</section>
+		</div>
+	</main>
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Compiler &middot; MIT Licence &middot; Generated from source XML comments.</p>
+		</div>
+	</footer>
+	<script src="./search-index.js"></script>
+	<script src="./search.js"></script>
+</body>
+</html>

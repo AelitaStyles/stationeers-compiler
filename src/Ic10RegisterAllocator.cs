@@ -84,7 +84,8 @@ internal static class Ic10RegisterAllocator {
 
 	/// <summary>
 	/// Coalesces non-interfering <c>move rD rS</c> register pairs across the program and removes
-	/// the resulting redundant self-moves.
+	/// the resulting redundant self-moves, contracting the interference graph in-place so multiple
+	/// independent moves coalesce per liveness pass.
 	/// </summary>
 	public static bool CoalesceMoves(Ic10Program program) {
 		if (program.HasDynamicJumps) return false;
@@ -93,12 +94,16 @@ internal static class Ic10RegisterAllocator {
 		Ic10Cfg.LivenessInfo liveness = Ic10Cfg.ComputeLiveness(program);
 		ushort[] interference = BuildInterferenceGraph(insns, liveness);
 
-		for (int i = 0; i < insns.Count; i++) {
+		bool changed = false;
+		int i = 0;
+		while (i < insns.Count) {
 			if (TryCoalesceMoveAt(insns, i, pinnedMask, interference)) {
-				return true;
+				changed = true;
+			} else {
+				i++;
 			}
 		}
-		return false;
+		return changed;
 	}
 
 	private static bool TryCoalesceMoveAt(List<Ic10Instruction> insns, int index, ushort pinnedMask, ushort[] interference) {
@@ -110,9 +115,23 @@ internal static class Ic10RegisterAllocator {
 		if (((pinnedMask >> d) & 1) != 0 || ((pinnedMask >> s) & 1) != 0) return false;
 		if (((interference[d] >> s) & 1) != 0) return false;
 
+		MergeInterferenceNodes(interference, d, s);
 		ReplaceRegister(insns, d, s);
 		insns.RemoveAt(index);
 		return true;
+	}
+
+	private static void MergeInterferenceNodes(ushort[] graph, int fromReg, int intoReg) {
+		ushort merged = (ushort)((graph[intoReg] | graph[fromReg]) & ~(1 << intoReg) & ~(1 << fromReg));
+		graph[intoReg] = merged;
+		graph[fromReg] = 0;
+		ushort fromBit = (ushort)(1 << fromReg);
+		ushort intoBit = (ushort)(1 << intoReg);
+		for (int k = 0; k < 16; k++) {
+			if ((graph[k] & fromBit) != 0) {
+				graph[k] = (ushort)((graph[k] & ~fromBit) | (k != intoReg ? intoBit : 0));
+			}
+		}
 	}
 
 	private static bool TryReadPlainRegisterMove(Ic10Instruction insn, out int dstReg, out int srcReg) {
@@ -230,7 +249,7 @@ internal static class Ic10RegisterAllocator {
 	public static bool HoistLargeConstants(Ic10Program program, int targetMaxLines = 128) {
 		if (program.HasDynamicJumps) return false;
 		List<Ic10Instruction> insns = program.Instructions;
-		int realLines = CountRealLines(insns);
+		int realLines = Ic10Cfg.CountRealInstructions(insns);
 		int lineCeiling = targetMaxLines > 0 ? Math.Min(targetMaxLines, Ic10Compiler.MaxOptimisedLines) : 128;
 		if (realLines < 4 || realLines >= lineCeiling || realLines >= Ic10Compiler.MaxOptimisedLines - 2) return false;
 
@@ -247,14 +266,6 @@ internal static class Ic10RegisterAllocator {
 			Origin = insns[0].Origin
 		});
 		return true;
-	}
-
-	private static int CountRealLines(List<Ic10Instruction> insns) {
-		int count = 0;
-		for (int i = 0; i < insns.Count; i++) {
-			if (!insns[i].IsLabel) count++;
-		}
-		return count;
 	}
 
 	private static int FindFirstFreeTwoByteRegister(List<Ic10Instruction> insns) {
@@ -398,7 +409,7 @@ internal static class Ic10RegisterAllocator {
 				int mapped = remap[op.RegisterIndex];
 				if (mapped >= 0 && mapped != op.RegisterIndex) {
 					op.RegisterIndex = mapped;
-					op.Text = FormatRegisterName(mapped);
+					op.Text = Ic10Isa.FormatRegisterName(mapped);
 					changed = true;
 				}
 			}
@@ -448,13 +459,6 @@ internal static class Ic10RegisterAllocator {
 	/// <summary>Returns the encoded UTF-8 byte length of a register name (<c>2</c> for <c>r0..r9/ra/sp</c>, <c>3</c> for <c>r10..r15</c>).</summary>
 	private static int RegisterTokenLength(int regIdx) =>
 		(regIdx <= 9 || regIdx == Ic10Isa.RegSp || regIdx == Ic10Isa.RegRa) ? 2 : 3;
-
-	/// <summary>Formats a canonical register index as its IC10 mnemonic (<c>r0..r15</c>, <c>sp</c>, or <c>ra</c>).</summary>
-	private static string FormatRegisterName(int regIdx) => regIdx switch {
-		Ic10Isa.RegSp => "sp",
-		Ic10Isa.RegRa => "ra",
-		_ => "r" + regIdx.ToString(CultureInfo.InvariantCulture)
-	};
 
 	/// <summary>Returns a bitmask of registers touched by <c># KEEP</c> or indirect-suffix instructions.</summary>
 	private static ushort CollectPinnedMask(List<Ic10Instruction> insns) {
@@ -520,7 +524,7 @@ internal static class Ic10RegisterAllocator {
 
 	/// <summary>Rewrites all occurrences of register <paramref name="fromReg"/> to <paramref name="toReg"/>.</summary>
 	private static void ReplaceRegister(List<Ic10Instruction> insns, int fromReg, int toReg) {
-		string toText = FormatRegisterName(toReg);
+		string toText = Ic10Isa.FormatRegisterName(toReg);
 		for (int i = 0; i < insns.Count; i++) {
 			Ic10Instruction insn = insns[i];
 			if (insn.IsLabel) continue;

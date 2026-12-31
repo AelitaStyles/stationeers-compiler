@@ -14,16 +14,6 @@ namespace Stationeers.Compiler;
 /// and Loop-Invariant Code Motion (LICM).
 /// </summary>
 internal static class Ic10SsaPasses {
-	private static readonly HashSet<string> BooleanOps = new(StringComparer.Ordinal) {
-		"seq", "sne", "slt", "sgt", "sle", "sge", "sap", "sna",
-		"seqz", "snez", "sltz", "sgtz", "slez", "sgez", "sapz", "snaz",
-		"snan", "snanz"
-	};
-
-	private static readonly HashSet<string> CommutativeGvnOps = new(StringComparer.Ordinal) {
-		"add", "mul", "min", "max", "and", "or", "xor", "nor", "seq", "sne"
-	};
-
 	private static readonly Dictionary<string, Func<ValueFact, int?>> UnaryBranchDirections = new(StringComparer.Ordinal) {
 		["beqz"] = a => EvalZeroEqualityDirection(a, branchIfEqual: true),
 		["bnez"] = a => EvalZeroEqualityDirection(a, branchIfEqual: false),
@@ -661,7 +651,7 @@ internal static class Ic10SsaPasses {
 		if (op == "move" && insn.Args.Count == 2) {
 			return GetOperandFact(insn.Args[1], blockId, insnIdx, 1, ssa, facts);
 		}
-		if (BooleanOps.Contains(op)) {
+		if (Ic10Isa.BooleanOps.Contains(op)) {
 			return EvaluateBooleanOpFact(insn, blockId, insnIdx, ssa, facts);
 		}
 		return insn.Args.Count switch {
@@ -933,7 +923,7 @@ internal static class Ic10SsaPasses {
 	private static string BuildCanonicalGvnKey(Ic10Instruction insn, int blockId, int insnIdx, Ic10SsaGraph ssa) {
 		if (!TryCollectGvnArgKeys(insn, blockId, insnIdx, ssa, out List<string> argKeys)) return null;
 
-		if (CommutativeGvnOps.Contains(insn.Opcode) && argKeys.Count == 2 && string.CompareOrdinal(argKeys[0], argKeys[1]) > 0) {
+		if (Ic10Isa.CommutativeGvnOps.Contains(insn.Opcode) && argKeys.Count == 2 && string.CompareOrdinal(argKeys[0], argKeys[1]) > 0) {
 			(argKeys[0], argKeys[1]) = (argKeys[1], argKeys[0]);
 		}
 

@@ -71,6 +71,33 @@ public static class Ic10Compiler {
 
 	/// <summary>
 	/// Expands <c>#include</c> directives and optionally runs the optimising compiler pipeline on
+	/// <paramref name="source"/> using the limits defined by <paramref name="profile"/>.
+	/// </summary>
+	public static Ic10CompileResult Compile(
+		string source,
+		string rootFileName,
+		bool minify,
+		Ic10ChipProfile profile,
+		Func<string, string> includeResolver = null,
+		Func<string, int?> enumResolver = null,
+		bool aggressive = true
+	) {
+		Ic10ChipProfile target = profile ?? Ic10ChipProfile.Vanilla;
+		return Compile(
+			source,
+			rootFileName,
+			minify,
+			includeResolver,
+			enumResolver,
+			aggressive,
+			target.MaxLines,
+			target.StackSize,
+			target.OpsPerTick
+		);
+	}
+
+	/// <summary>
+	/// Expands <c>#include</c> directives and optionally runs the optimising compiler pipeline on
 	/// <paramref name="source"/>. Set <paramref name="aggressive"/> to <c>false</c> for instant
 	/// live-typing previews and <c>true</c> for full export optimisation.
 	/// </summary>
@@ -145,11 +172,8 @@ public static class Ic10Compiler {
 		return changed;
 	}
 
-	/// <summary>Runs post-convergence e-graph saturation, outlining, and aggressive register allocation.</summary>
+	/// <summary>Runs post-convergence outlining and aggressive register allocation.</summary>
 	private static void RunAggressiveBackend(Ic10Program program, int targetMaxLines, int targetOpsPerTick) {
-		if (Ic10EGraph.Run(program)) {
-			Ic10DataflowPasses.Run(program);
-		}
 		if (Ic10CfgPasses.OutlineRepeatedBlocks(program, targetMaxLines, targetOpsPerTick)) {
 			Ic10Cfg.PruneUnreachable(program);
 			Ic10CfgPasses.RemoveUnusedLabels(program);

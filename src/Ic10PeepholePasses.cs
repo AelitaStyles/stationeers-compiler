@@ -65,6 +65,7 @@ internal static class Ic10PeepholePasses {
 		bool changed = false;
 		if (!program.HasDynamicJumps) {
 			if (!program.HasIndirectRegisters) {
+				changed |= SimplifyIdentities(program);
 				changed |= FuseCompareAndBranch(program);
 				changed |= FuseSubAndBranch(program);
 				changed |= RecogniseClampIdioms(program);
@@ -78,6 +79,133 @@ internal static class Ic10PeepholePasses {
 		changed |= ReduceStrength(program);
 		return changed;
 	}
+
+	/// <summary>
+	/// Simplifies exact single- and two-instruction algebraic identities:
+	/// <c>min/max(x,x)</c>, <c>select(c,x,x)</c>, <c>abs(abs(x))</c>,
+	/// <c>seqz/snez</c> chains, <c>select(seqz/snez(c), a, b)</c>, and <c>0 - (0 - x)</c>.
+	/// </summary>
+	public static bool SimplifyIdentities(Ic10Program program) {
+		List<Ic10Instruction> insns = program.Instructions;
+		if (insns.Count == 0) return false;
+
+		bool changed = SimplifySingleInstructionIdentities(insns);
+		if (insns.Count < 2) return changed;
+
+		Ic10Cfg.LivenessInfo liveness = Ic10Cfg.ComputeLiveness(program);
+		for (int i = 0; i + 1 < insns.Count; i++) {
+			if (TrySimplifyPairIdentityAt(insns, i, liveness.LiveOut[i + 1])) {
+				changed = true;
+				liveness = Ic10Cfg.ComputeLiveness(program);
+			}
+		}
+		return changed;
+	}
+
+	private static bool SimplifySingleInstructionIdentities(List<Ic10Instruction> insns) {
+		bool changed = false;
+		for (int i = 0; i < insns.Count; i++) {
+			if (TrySimplifySingleIdempotent(insns[i])) {
+				changed = true;
+			}
+		}
+		return changed;
+	}
+
+	private static bool TrySimplifySingleIdempotent(Ic10Instruction insn) {
+		if (insn.IsLabel || insn.Keep || insn.Args.Count < 3 || !insn.Args[0].IsRegister0To15) return false;
+		if ((insn.Opcode == "min" || insn.Opcode == "max") && insn.Args.Count == 3 && insn.Args[1].ValueEquals(insn.Args[2])) {
+			insn.Opcode = "move";
+			insn.Args = new List<Ic10Operand> { insn.Args[0], insn.Args[1] };
+			return true;
+		}
+		if (insn.Opcode == "select" && insn.Args.Count == 4 && insn.Args[2].ValueEquals(insn.Args[3])) {
+			insn.Opcode = "move";
+			insn.Args = new List<Ic10Operand> { insn.Args[0], insn.Args[2] };
+			return true;
+		}
+		return false;
+	}
+
+	private static bool TrySimplifyPairIdentityAt(List<Ic10Instruction> insns, int i, uint liveAfter) {
+		Ic10Instruction first = insns[i];
+		Ic10Instruction second = insns[i + 1];
+		if (!IsModifiablePair(first, second) || first.Args.Count < 2 || second.Args.Count < 2) return false;
+		if (!first.Args[0].IsRegister0To15 || !second.Args[0].IsRegister0To15) return false;
+
+		int rT = first.Args[0].RegisterIndex;
+		int rD = second.Args[0].RegisterIndex;
+		if (!IsDeadOrSame(rT, rD, liveAfter)) return false;
+
+		return TryFoldDoubleAbs(insns, i, first, second, rT)
+			|| TryFoldBoolNotChain(insns, i, first, second, rT)
+			|| TryFoldSelectBoolCondition(insns, i, first, second, rT)
+			|| TryFoldDoubleNegation(insns, i, first, second, rT);
+	}
+
+	private static bool TryFoldDoubleAbs(List<Ic10Instruction> insns, int i, Ic10Instruction first, Ic10Instruction second, int rT) {
+		if (first.Opcode != "abs" || second.Opcode != "abs" || first.Args.Count != 2 || second.Args.Count != 2) return false;
+		if (!OperandUsesReg(second.Args[1], rT)) return false;
+
+		insns[i] = new Ic10Instruction {
+			Opcode = "abs",
+			Args = new List<Ic10Operand> { second.Args[0].Clone(), first.Args[1].Clone() },
+			Origin = first.Origin
+		};
+		insns.RemoveAt(i + 1);
+		return true;
+	}
+
+	private static bool TryFoldBoolNotChain(List<Ic10Instruction> insns, int i, Ic10Instruction first, Ic10Instruction second, int rT) {
+		if (!IsZeroTestOp(first.Opcode) || !IsZeroTestOp(second.Opcode) || first.Args.Count != 2 || second.Args.Count != 2) return false;
+		if (!OperandUsesReg(second.Args[1], rT)) return false;
+
+		insns[i] = new Ic10Instruction {
+			Opcode = first.Opcode == second.Opcode ? "snez" : "seqz",
+			Args = new List<Ic10Operand> { second.Args[0].Clone(), first.Args[1].Clone() },
+			Origin = first.Origin
+		};
+		insns.RemoveAt(i + 1);
+		return true;
+	}
+
+	private static bool TryFoldSelectBoolCondition(List<Ic10Instruction> insns, int i, Ic10Instruction first, Ic10Instruction second, int rT) {
+		if (!IsZeroTestOp(first.Opcode) || first.Args.Count != 2 || second.Opcode != "select" || second.Args.Count != 4) return false;
+		if (!OperandUsesReg(second.Args[1], rT) || OperandUsesReg(second.Args[2], rT) || OperandUsesReg(second.Args[3], rT)) {
+			return false;
+		}
+
+		bool invert = first.Opcode == "seqz";
+		insns[i] = new Ic10Instruction {
+			Opcode = "select",
+			Args = new List<Ic10Operand> {
+				second.Args[0].Clone(),
+				first.Args[1].Clone(),
+				(invert ? second.Args[3] : second.Args[2]).Clone(),
+				(invert ? second.Args[2] : second.Args[3]).Clone()
+			},
+			Origin = first.Origin
+		};
+		insns.RemoveAt(i + 1);
+		return true;
+	}
+
+	private static bool TryFoldDoubleNegation(List<Ic10Instruction> insns, int i, Ic10Instruction first, Ic10Instruction second, int rT) {
+		if (!IsZeroSub(first) || !IsZeroSub(second) || !OperandUsesReg(second.Args[2], rT)) return false;
+
+		insns[i] = new Ic10Instruction {
+			Opcode = "move",
+			Args = new List<Ic10Operand> { second.Args[0].Clone(), first.Args[2].Clone() },
+			Origin = first.Origin
+		};
+		insns.RemoveAt(i + 1);
+		return true;
+	}
+
+	private static bool IsZeroTestOp(string op) => op == "seqz" || op == "snez";
+
+	private static bool IsZeroSub(Ic10Instruction insn) =>
+		insn.Opcode == "sub" && insn.Args.Count == 3 && insn.Args[1].IsNumber && Ic10Isa.IsZero(insn.Args[1].NumberValue);
 
 	/// <summary>Fuses <c>sCOND rT ...; beqz/bnez rT L</c> into a single branch when <c>rT</c> is dead afterwards.</summary>
 	public static bool FuseCompareAndBranch(Ic10Program program) {
@@ -410,7 +538,7 @@ internal static class Ic10PeepholePasses {
 	private static bool IsTailCallPair(Ic10Instruction call, Ic10Instruction ret) =>
 		IsModifiablePair(call, ret)
 		&& call.Opcode == "jal" && call.Args.Count == 1 && call.Args[0].Kind == Ic10OperandKind.LabelRef
-		&& ret.Opcode == "j" && ret.Args.Count == 1 && ret.Args[0].Kind == Ic10OperandKind.Register && ret.Args[0].RegisterIndex == Ic10Isa.RegRa;
+		&& ret.IsReturnJump;
 
 	/// <summary>
 	/// Deletes an earlier <c>s dev prop A</c> within the same basic block when a later <c>s dev prop B</c>
@@ -529,7 +657,7 @@ internal static class Ic10PeepholePasses {
 		isBeqz = br.Opcode == "beqz";
 		if (br.IsLabel || br.Keep || (!isBeqz && br.Opcode != "bnez")) return false;
 		return br.Args.Count == 2
-			&& IsScalar(br.Args[0])
+			&& br.Args[0].IsScalar
 			&& br.Args[1].Kind == Ic10OperandKind.LabelRef
 			&& string.Equals(br.Args[1].Text, labelName, StringComparison.Ordinal);
 	}
@@ -538,7 +666,7 @@ internal static class Ic10PeepholePasses {
 		Ic10Instruction jmp = insns[jumpIdx];
 		return !jmp.IsLabel && !jmp.Keep
 			&& jmp.Opcode == "j" && jmp.Args.Count == 1 && jmp.Args[0].Kind == Ic10OperandKind.LabelRef
-			&& HasFollowingLabel(insns, labelSearchStart, jmp.Args[0].Text);
+			&& Ic10Cfg.HasImmediateFollowingLabel(insns, labelSearchStart, jmp.Args[0].Text);
 	}
 
 	private static bool TryMatchArithmeticDiamondArms(List<Ic10Instruction> insns, int i, out int rD) {
@@ -556,16 +684,7 @@ internal static class Ic10PeepholePasses {
 		rD = -1;
 		if (arm.Args.Count != 3 || !arm.Args[0].IsRegister0To15) return false;
 		rD = arm.Args[0].RegisterIndex;
-		return OperandUsesReg(arm.Args[1], rD) && IsScalar(arm.Args[2]);
-	}
-
-	private static bool HasFollowingLabel(List<Ic10Instruction> insns, int startIdx, string labelName) {
-		for (int k = startIdx; k < insns.Count && insns[k].IsLabel; k++) {
-			if (string.Equals(insns[k].LabelName, labelName, StringComparison.Ordinal)) {
-				return true;
-			}
-		}
-		return false;
+		return OperandUsesReg(arm.Args[1], rD) && arm.Args[2].IsScalar;
 	}
 
 	private static int FindFreeRegister(uint busyMask) {
@@ -676,9 +795,6 @@ internal static class Ic10PeepholePasses {
 	/// <summary>Returns <c>true</c> if <paramref name="op"/> references register <paramref name="regIndex"/>.</summary>
 	private static bool OperandUsesReg(Ic10Operand op, int regIndex) =>
 		op.IsRegister0To15 && op.RegisterIndex == regIndex;
-
-	/// <summary>Returns <c>true</c> if <paramref name="op"/> is a numeric literal or register operand.</summary>
-	private static bool IsScalar(Ic10Operand op) => op.IsNumber || op.Kind == Ic10OperandKind.Register;
 
 	/// <summary>Removes any tracked pending device writes matching <paramref name="devPrefix"/>.</summary>
 	private static void RemoveDeviceFromPending(Dictionary<string, int> pending, string devPrefix) {

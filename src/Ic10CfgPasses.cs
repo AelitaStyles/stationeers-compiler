@@ -15,9 +15,6 @@ namespace Stationeers.Compiler;
 /// branchless <c>select</c> if-conversion, leaf inlining, tail merging, and machine outlining.
 /// </summary>
 internal static class Ic10CfgPasses {
-	private static int _inlineCounter;
-	private static int _outlineCounter;
-
 	/// <summary>Runs one iteration of all non-outlining CFG passes. Returns <c>true</c> if IR changed.</summary>
 	public static bool Run(Ic10Program program) {
 		bool changed = LowerZeroVariants(program);
@@ -146,16 +143,7 @@ internal static class Ic10CfgPasses {
 		Ic10Operand target = insn.GetBranchTargetOperand();
 		return target != null
 			&& target.Kind == Ic10OperandKind.LabelRef
-			&& HasImmediateFollowingLabel(insns, index + 1, target.Text);
-	}
-
-	private static bool HasImmediateFollowingLabel(List<Ic10Instruction> insns, int startIndex, string labelName) {
-		for (int j = startIndex; j < insns.Count && insns[j].IsLabel; j++) {
-			if (string.Equals(insns[j].LabelName, labelName, StringComparison.Ordinal)) {
-				return true;
-			}
-		}
-		return false;
+			&& Ic10Cfg.HasImmediateFollowingLabel(insns, index + 1, target.Text);
 	}
 
 	/// <summary>Collapses <c>bCOND ... skip; j far; skip:</c> into <c>bINVCOND ... far</c>.</summary>
@@ -178,7 +166,7 @@ internal static class Ic10CfgPasses {
 
 		Ic10Operand brTarget = br.GetBranchTargetOperand();
 		if (brTarget == null || brTarget.Kind != Ic10OperandKind.LabelRef) return false;
-		if (!HasImmediateFollowingLabel(insns, i + 2, brTarget.Text)) return false;
+		if (!Ic10Cfg.HasImmediateFollowingLabel(insns, i + 2, brTarget.Text)) return false;
 
 		br.Opcode = Ic10Isa.RelativeToAbsolute(inverted);
 		brTarget.Text = jmp.Args[0].Text;
@@ -236,7 +224,7 @@ internal static class Ic10CfgPasses {
 		isBeqz = br.Opcode == "beqz";
 		if (br.IsLabel || br.Keep || (!isBeqz && br.Opcode != "bnez")) return false;
 		return br.Args.Count == 2
-			&& IsScalarValueOperand(br.Args[0])
+			&& br.Args[0].IsScalar
 			&& br.Args[1].Kind == Ic10OperandKind.LabelRef
 			&& string.Equals(br.Args[1].Text, labelName, StringComparison.Ordinal);
 	}
@@ -248,7 +236,7 @@ internal static class Ic10CfgPasses {
 		if (!IsScalarRegisterMove(moveThen) || !IsScalarRegisterMove(moveElse)) return false;
 		if (moveThen.Args[0].RegisterIndex != moveElse.Args[0].RegisterIndex) return false;
 		if (!IsUnconditionalLabelJump(jmpEnd)) return false;
-		return HasImmediateFollowingLabel(insns, i + 5, jmpEnd.Args[0].Text);
+		return Ic10Cfg.HasImmediateFollowingLabel(insns, i + 5, jmpEnd.Args[0].Text);
 	}
 
 	private static bool IsScalarRegisterMove(Ic10Instruction insn) =>
@@ -257,7 +245,7 @@ internal static class Ic10CfgPasses {
 		&& insn.Opcode == "move"
 		&& insn.Args.Count == 2
 		&& insn.Args[0].IsRegister0To15
-		&& IsScalarValueOperand(insn.Args[1]);
+		&& insn.Args[1].IsScalar;
 
 	/// <summary>
 	/// Inlines non-recursive leaf subroutines (<c>sub: ... j ra</c>) when called once
@@ -272,7 +260,7 @@ internal static class Ic10CfgPasses {
 		Dictionary<string, List<Ic10Instruction>> inlineBodies = CollectInlineableLeafBodies(insns, totalRefs, jalRefs);
 		if (inlineBodies.Count == 0) return false;
 
-		return ExpandInlineableCalls(insns, inlineBodies);
+		return ExpandInlineableCalls(program, inlineBodies);
 	}
 
 	private static Dictionary<string, int> CountJalReferences(List<Ic10Instruction> insns) {
@@ -331,14 +319,15 @@ internal static class Ic10CfgPasses {
 		&& totalRefs.TryGetValue(subName, out int allRefs)
 		&& allRefs == callCount;
 
-	private static bool ExpandInlineableCalls(List<Ic10Instruction> insns, Dictionary<string, List<Ic10Instruction>> inlineBodies) {
+	private static bool ExpandInlineableCalls(Ic10Program program, Dictionary<string, List<Ic10Instruction>> inlineBodies) {
+		List<Ic10Instruction> insns = program.Instructions;
 		bool changed = false;
 		for (int i = insns.Count - 1; i >= 0; i--) {
 			Ic10Instruction insn = insns[i];
 			if (insn.Keep || !IsLabelJalCall(insn) || !inlineBodies.TryGetValue(insn.Args[0].Text, out List<Ic10Instruction> body)) {
 				continue;
 			}
-			int id = ++_inlineCounter;
+			int id = program.NextInlineLabelId();
 			List<Ic10Instruction> cloned = CloneBodyWithSuffixedLabels(body, "__inl" + id.ToString(CultureInfo.InvariantCulture));
 			insns.RemoveAt(i);
 			insns.InsertRange(i, cloned);
@@ -474,20 +463,15 @@ internal static class Ic10CfgPasses {
 
 	private static bool HasComfortableHeadroom(List<Ic10Instruction> insns, int targetMaxLines, int targetOpsPerTick) {
 		if (targetMaxLines < 512 || targetOpsPerTick > 128) return false;
-		int realLines = 0;
-		for (int i = 0; i < insns.Count; i++) {
-			if (!insns[i].IsLabel) realLines++;
-		}
-		return realLines <= (int)(targetMaxLines * 0.85);
+		return Ic10Cfg.CountRealInstructions(insns) <= (int)(targetMaxLines * 0.85);
 	}
 
 	private static bool TryRunOutlineRound(Ic10Program program) {
-		List<Ic10Instruction> insns = program.Instructions;
 		ComputeOutlineEligibility(program, out bool[] eligible, out string[] keys);
 		if (!TryFindBestOutlineSequence(eligible, keys, out int bestLen, out List<int> bestStarts)) {
 			return false;
 		}
-		ApplyOutlineReplacement(insns, bestLen, bestStarts);
+		ApplyOutlineReplacement(program, bestLen, bestStarts);
 		return true;
 	}
 
@@ -581,8 +565,9 @@ internal static class Ic10CfgPasses {
 		}
 	}
 
-	private static void ApplyOutlineReplacement(List<Ic10Instruction> insns, int bestLen, List<int> bestStarts) {
-		string subLabel = "__out_" + (++_outlineCounter).ToString(CultureInfo.InvariantCulture);
+	private static void ApplyOutlineReplacement(Ic10Program program, int bestLen, List<int> bestStarts) {
+		List<Ic10Instruction> insns = program.Instructions;
+		string subLabel = "__out_" + program.NextOutlineLabelId().ToString(CultureInfo.InvariantCulture);
 		List<Ic10Instruction> subBody = BuildOutlinedSubroutine(insns, bestStarts[0], bestLen, subLabel);
 
 		for (int s = bestStarts.Count - 1; s >= 0; s--) {
@@ -633,10 +618,6 @@ internal static class Ic10CfgPasses {
 
 	/// <summary>Returns <c>true</c> if <paramref name="op"/> is the numeric literal zero.</summary>
 	private static bool IsLiteralZero(Ic10Operand op) => op.IsNumber && Ic10Isa.IsZero(op.NumberValue);
-
-	/// <summary>Returns <c>true</c> if <paramref name="op"/> is a numeric literal or register operand.</summary>
-	private static bool IsScalarValueOperand(Ic10Operand op) =>
-		op.IsNumber || op.Kind == Ic10OperandKind.Register;
 
 	/// <summary>Maps a two-operand zero comparison opcode to its operand-swapped equivalent.</summary>
 	private static bool TryFlipZeroComparisonOpcode(string opcode, out string flipped) {
@@ -748,7 +729,7 @@ internal static class Ic10CfgPasses {
 				internalLabels.Add(insn.LabelName);
 				continue;
 			}
-			if (IsReturnJump(insn)) {
+			if (insn.IsReturnJump) {
 				retIdx = i;
 				return true;
 			}
@@ -759,12 +740,6 @@ internal static class Ic10CfgPasses {
 		}
 		return false;
 	}
-
-	private static bool IsReturnJump(Ic10Instruction insn) =>
-		insn.Opcode == "j"
-		&& insn.Args.Count == 1
-		&& insn.Args[0].Kind == Ic10OperandKind.Register
-		&& insn.Args[0].RegisterIndex == Ic10Isa.RegRa;
 
 	private static bool AreInternalLabelsSelfContained(
 		List<Ic10Instruction> insns,

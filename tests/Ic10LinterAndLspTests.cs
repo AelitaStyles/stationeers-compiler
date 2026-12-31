@@ -209,6 +209,33 @@ public sealed class Ic10LinterAndLspTests {
 		Assert.Equal(1, sent[4]["result"]["range"]["start"]["line"].GetValue<int>());
 	}
 
+	[Fact]
+	public void Linter_DoesNotTreatIncludePrefixedCommentAsDirectiveAndSupportsSkippingBudgetChecks() {
+		// `#includefoo` is an ordinary comment, not a `#include` directive, so unreachable code after `j` stays unreachable.
+		string src = string.Join("\n",
+			"loop:",
+			"j loop",
+			"#includefoo",
+			"move r0 1"
+		);
+		List<Ic10Diagnostic> diags = Ic10Linter.Lint(src, "comment.ic10", Ic10ChipProfile.Vanilla);
+		Assert.Contains(diags, d => d.Code == "IC010" && d.Line == 4);
+
+		// Skipping budget checks suppresses IC011/IC012 while keeping syntax/opcode/label checks.
+		List<string> lines = new(135);
+		for (int i = 0; i < 134; i++) lines.Add("push 1");
+		lines.Add("bogusop r0");
+		string overBudgetSrc = string.Join("\n", lines);
+
+		List<Ic10Diagnostic> withBudget = Ic10Linter.Lint(overBudgetSrc, "big.ic10", Ic10ChipProfile.Vanilla, includeBudgetChecks: true);
+		Assert.Contains(withBudget, d => d.Code == "IC011");
+		Assert.Contains(withBudget, d => d.Code == "IC005");
+
+		List<Ic10Diagnostic> noBudget = Ic10Linter.Lint(overBudgetSrc, "big.ic10", Ic10ChipProfile.Vanilla, includeBudgetChecks: false);
+		Assert.DoesNotContain(noBudget, d => d.Code == "IC011" || d.Code == "IC012");
+		Assert.Contains(noBudget, d => d.Code == "IC005");
+	}
+
 	private static void OpenSampleDoc(LspSession session, string docText) {
 		string openMsg = new JsonObject {
 			["jsonrpc"] = "2.0",

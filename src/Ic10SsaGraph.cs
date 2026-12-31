@@ -155,7 +155,7 @@ internal sealed class Ic10SsaGraph {
 		}
 
 		Ic10Instruction last = blk.Instructions[blk.Instructions.Count - 1];
-		if (last.Opcode == "hcf" || IsReturnJump(last)) return;
+		if (last.Opcode == "hcf" || last.IsReturnJump) return;
 
 		if (Ic10Isa.IsBranchOrJump(last.Opcode) && !Ic10Isa.IsCall(last.Opcode)) {
 			LinkBranchBlockSuccessors(b, last, labelToBlock);
@@ -173,12 +173,6 @@ internal sealed class Ic10SsaGraph {
 			AddEdge(b, b + 1);
 		}
 	}
-
-	private static bool IsReturnJump(Ic10Instruction insn) =>
-		insn.Opcode == "j"
-		&& insn.Args.Count == 1
-		&& insn.Args[0].Kind == Ic10OperandKind.Register
-		&& insn.Args[0].RegisterIndex == Ic10Isa.RegRa;
 
 	/// <summary>Adds a directed CFG edge from block <paramref name="from"/> to block <paramref name="to"/> if not already present.</summary>
 	private void AddEdge(int from, int to) {

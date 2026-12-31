@@ -238,7 +238,7 @@ internal static class Ic10Preprocessor {
 
 	private static void SplitTokenSuffix(string rawTok, out string tok, out string suffix) {
 		int colon = rawTok.IndexOf(':');
-		if (colon > 0 && !IsMacroLiteral(rawTok)) {
+		if (colon > 0 && !Ic10Lexer.IsMacroLiteral(rawTok)) {
 			suffix = rawTok.Substring(colon);
 			tok = rawTok.Substring(0, colon);
 		} else {
@@ -294,7 +294,7 @@ internal static class Ic10Preprocessor {
 			return Ic10Operand.FromLabel(tok);
 		}
 
-		if (TryParseIc10Number(tok, out double numVal)) {
+		if (Ic10Lexer.TryParseLiteral(tok, out double numVal)) {
 			return Ic10Operand.FromNumber(numVal, tok);
 		}
 
@@ -303,67 +303,6 @@ internal static class Ic10Preprocessor {
 		}
 
 		return new Ic10Operand { Kind = Ic10OperandKind.Identifier, Text = tok, Suffix = suffix };
-	}
-
-	/// <summary>Parses Stationeers IC10 decimal, hex (<c>$</c>), and binary (<c>%</c>) numeric literals.</summary>
-	internal static bool TryParseIc10Number(string tok, out double value) {
-		value = 0.0;
-		if (string.IsNullOrEmpty(tok)) return false;
-		if (TryParsePrefixedIntLiteral(tok, out value)) return true;
-		if (TryParseMacroNumber(tok, out value)) return true;
-		return double.TryParse(tok, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
-	}
-
-	private static bool TryParsePrefixedIntLiteral(string tok, out double value) {
-		value = 0.0;
-		if (tok.Length > 1 && tok[0] == '%') {
-			return TryParseBinaryLiteral(tok.Substring(1), out value);
-		}
-		if (tok.Length > 1 && tok[0] == '$') {
-			return TryParseHexLiteral(tok.Substring(1), negative: false, out value);
-		}
-		if (tok.Length > 2 && tok[0] == '-' && tok[1] == '$') {
-			return TryParseHexLiteral(tok.Substring(2), negative: true, out value);
-		}
-		return false;
-	}
-
-	private static bool TryParseBinaryLiteral(string rawBits, out double value) {
-		value = 0.0;
-		string bits = rawBits.Replace("_", string.Empty);
-		if (bits.Length == 0 || bits.Length > 63) return false;
-		try {
-			value = Convert.ToInt64(bits, 2);
-			return true;
-		} catch {
-			return false;
-		}
-	}
-
-	private static bool TryParseHexLiteral(string rawHex, bool negative, out double value) {
-		value = 0.0;
-		string hex = rawHex.Replace("_", string.Empty);
-		if (!long.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out long hexVal)) {
-			return false;
-		}
-		value = negative ? -hexVal : hexVal;
-		return true;
-	}
-
-	private static bool TryParseMacroNumber(string tok, out double value) {
-		value = 0.0;
-		if (tok.StartsWith("HASH(\"", StringComparison.Ordinal) && tok.EndsWith("\")", StringComparison.Ordinal) && tok.Length >= 8) {
-			value = Ic10CodeGen.ComputeCrc32Signed(tok.Substring(6, tok.Length - 8));
-			return true;
-		}
-		if (tok.StartsWith("STR(\"", StringComparison.Ordinal) && tok.EndsWith("\")", StringComparison.Ordinal) && tok.Length >= 7) {
-			string inner = tok.Substring(5, tok.Length - 7);
-			if (inner.Length <= 6 && Ic10CodeGen.TryPackAsciiString(inner, out long packed)) {
-				value = packed;
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/// <summary>Recursively expands <c>#include</c> directives while detecting include cycles and depth limits.</summary>
@@ -377,7 +316,7 @@ internal static class Ic10Preprocessor {
 		out string error
 	) {
 		error = string.Empty;
-		string[] rawLines = text.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
+		string[] rawLines = Ic10Lexer.SplitLines(text);
 
 		for (int i = 0; i < rawLines.Length; i++) {
 			string raw = rawLines[i];
@@ -452,11 +391,11 @@ internal static class Ic10Preprocessor {
 	/// <summary>Extracts the include path from a <c>#include "..."</c> directive line.</summary>
 	internal static bool TryParseIncludeTarget(string trimmedLine, out string target) {
 		target = string.Empty;
-		if (!Ic10SyntaxHighlighter.StartsWithInclude(trimmedLine, 0, trimmedLine.Length)) {
+		if (!Ic10Lexer.StartsWithInclude(trimmedLine, 0, trimmedLine.Length)) {
 			return false;
 		}
 		string rest = trimmedLine.Substring(8).Trim();
-		int commentIdx = FindUnquotedHash(rest);
+		int commentIdx = Ic10Lexer.FindUnquotedHash(rest);
 		if (commentIdx >= 0) {
 			rest = rest.Substring(0, commentIdx).Trim();
 		}
@@ -470,9 +409,9 @@ internal static class Ic10Preprocessor {
 	/// <summary>Strips comments, parses <c># KEEP</c> markers, and tokenises a single source line.</summary>
 	private static RawLine ParseRawLine(string raw, Ic10SourceLocation origin) {
 		bool keep = raw.TrimEnd().EndsWith("# KEEP", StringComparison.OrdinalIgnoreCase);
-		int commentIdx = FindUnquotedHash(raw);
+		int commentIdx = Ic10Lexer.FindUnquotedHash(raw);
 		string codePart = commentIdx >= 0 ? raw.Substring(0, commentIdx) : raw;
-		List<string> tokens = TokeniseCode(codePart);
+		List<string> tokens = Ic10Lexer.TokeniseCode(codePart);
 
 		bool isLabel = tokens.Count == 1 && tokens[0].EndsWith(":", StringComparison.Ordinal);
 		bool isDefine = tokens.Count >= 3 && tokens[0].Equals("define", StringComparison.OrdinalIgnoreCase);
@@ -487,53 +426,5 @@ internal static class Ic10Preprocessor {
 			IsDefine = isDefine,
 			IsAlias = isAlias
 		};
-	}
-
-	/// <summary>Returns <c>true</c> if <paramref name="tok"/> is a <c>HASH(...)</c> or <c>STR(...)</c> compile-time macro.</summary>
-	private static bool IsMacroLiteral(string tok) =>
-		tok.StartsWith("HASH(\"", StringComparison.Ordinal) || tok.StartsWith("STR(\"", StringComparison.Ordinal);
-
-	/// <summary>Returns the index of the first <c>#</c> comment delimiter outside quoted strings, or -1.</summary>
-	private static int FindUnquotedHash(string s) {
-		bool inQuotes = false;
-		for (int i = 0; i < s.Length; i++) {
-			if (s[i] == '"') inQuotes = !inQuotes;
-			else if (!inQuotes && s[i] == '#') return i;
-		}
-		return -1;
-	}
-
-	/// <summary>Splits a comment-free IC10 line into tokens while preserving quoted macro arguments.</summary>
-	private static List<string> TokeniseCode(string code) {
-		List<string> tokens = new();
-		int i = 0;
-		int len = code.Length;
-		while (i < len) {
-			i = SkipWhitespace(code, i, len);
-			if (i >= len) break;
-			int start = i;
-			i = ReadTokenEnd(code, i, len);
-			tokens.Add(code.Substring(start, i - start));
-		}
-		return tokens;
-	}
-
-	private static int SkipWhitespace(string code, int i, int len) {
-		while (i < len && (code[i] == ' ' || code[i] == '\t')) i++;
-		return i;
-	}
-
-	private static int ReadTokenEnd(string code, int i, int len) {
-		bool inQuotes = false;
-		while (i < len) {
-			char c = code[i];
-			if (c == '"') {
-				inQuotes = !inQuotes;
-			} else if (!inQuotes && (c == ' ' || c == '\t')) {
-				break;
-			}
-			i++;
-		}
-		return i;
 	}
 }

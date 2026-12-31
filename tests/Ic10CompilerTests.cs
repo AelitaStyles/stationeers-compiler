@@ -34,15 +34,14 @@ public sealed class Ic10CompilerTests {
 		Assert.DoesNotContain("<color=#E06C6C>1</color>", highlighted);
 		Assert.Contains("<color=#E06C6C>overflowTok</color>", highlighted);
 
-		Assert.False(Ic10SyntaxHighlighter.ValidateSyntax(longLine, out int overLine, out string overMsg));
-		Assert.Equal(0, overLine);
-		Assert.Contains("90", overMsg);
+		var overDiags = Ic10Linter.Lint(longLine, includeBudgetChecks: false);
+		Assert.Contains(overDiags, d => d.Line == 1 && d.Message.Contains("90"));
 
-		Assert.False(Ic10SyntaxHighlighter.ValidateSyntax("move r0 1\ndefine H HASH(\"unclosed", out int quoteLine, out string quoteMsg));
-		Assert.Equal(1, quoteLine);
-		Assert.Contains("quote", quoteMsg);
+		var quoteDiags = Ic10Linter.Lint("move r0 1\ndefine H HASH(\"unclosed", includeBudgetChecks: false);
+		Assert.Contains(quoteDiags, d => d.Line == 2 && d.Message.Contains("quote", StringComparison.OrdinalIgnoreCase));
 
-		Assert.True(Ic10SyntaxHighlighter.ValidateSyntax("move r0 1 # \"comment quotes ignored\"", out _, out _));
+		var cleanDiags = Ic10Linter.Lint("move r0 1 # \"comment quotes ignored\"", includeBudgetChecks: false);
+		Assert.DoesNotContain(cleanDiags, d => d.Severity == Ic10DiagnosticSeverity.Error);
 	}
 
 	[Fact]
@@ -859,20 +858,18 @@ public sealed class Ic10CompilerTests {
 	}
 
 	[Fact]
-	public void ValidateSyntax_ChecksLocalStackBoundsAgainstChipStackSize() {
+	public void Linter_ChecksLocalStackBoundsAgainstChipStackSize() {
 		string code = "poke 256 42\nyield";
 		// Valid on 512-slot IC10, invalid on 256-slot IC08.
-		Assert.True(Ic10SyntaxHighlighter.ValidateSyntax(code, out _, out _, maxStackSize: 512));
-		Assert.False(Ic10SyntaxHighlighter.ValidateSyntax(code, out int errLine, out string errMsg, maxStackSize: 256));
-		Assert.Equal(0, errLine);
-		Assert.Contains("256", errMsg);
-		Assert.Contains("0..255", errMsg);
+		Assert.DoesNotContain(Ic10Linter.Lint(code, profile: Ic10ChipProfile.Ic10, includeBudgetChecks: false), d => d.Severity == Ic10DiagnosticSeverity.Error);
+		var ic08Diags = Ic10Linter.Lint(code, profile: Ic10ChipProfile.Ic08, includeBudgetChecks: false);
+		Assert.Contains(ic08Diags, d => d.Line == 1 && d.Message.Contains("256") && d.Message.Contains("0..255"));
 
 		// `get r0 db 300` and `put db 300 r0` are checked, while `get r0 d0 300` (external device) is allowed.
-		Assert.False(Ic10SyntaxHighlighter.ValidateSyntax("get r0 db 300", out _, out _, maxStackSize: 256));
-		Assert.False(Ic10SyntaxHighlighter.ValidateSyntax("put db 300 r0", out _, out _, maxStackSize: 256));
-		Assert.True(Ic10SyntaxHighlighter.ValidateSyntax("get r0 d0 300", out _, out _, maxStackSize: 256));
-		Assert.True(Ic10SyntaxHighlighter.ValidateSyntax("get r0 db 1024", out _, out _, maxStackSize: 2048));
+		Assert.Contains(Ic10Linter.Lint("get r0 db 300", profile: Ic10ChipProfile.Ic08, includeBudgetChecks: false), d => d.Severity == Ic10DiagnosticSeverity.Error);
+		Assert.Contains(Ic10Linter.Lint("put db 300 r0", profile: Ic10ChipProfile.Ic08, includeBudgetChecks: false), d => d.Severity == Ic10DiagnosticSeverity.Error);
+		Assert.DoesNotContain(Ic10Linter.Lint("get r0 d0 300", profile: Ic10ChipProfile.Ic08, includeBudgetChecks: false), d => d.Severity == Ic10DiagnosticSeverity.Error);
+		Assert.DoesNotContain(Ic10Linter.Lint("get r0 db 1024", profile: Ic10ChipProfile.Ic2S, includeBudgetChecks: false), d => d.Severity == Ic10DiagnosticSeverity.Error);
 	}
 
 	[Fact]
@@ -928,6 +925,56 @@ public sealed class Ic10CompilerTests {
 		Ic10CompileResult resSplit = Ic10Compiler.Compile(string.Join("\n", longTick), "SplitTick", minify: false);
 		Assert.True(resSplit.Success);
 		Assert.Equal(76, resSplit.EstimatedMaxOpsPerTick);
+	}
+
+	[Fact]
+	public void Compiler_PreservesShiftedRangeCheckAndFoldsSoundTwoInstructionIdentities() {
+		// Regression test for removed unsound e-graph superoptimiser:
+		// a shifted range check (150 < r0 + 25 < 160 -> 125 < r0 < 135) must NEVER collapse to 0.
+		string rangeSrc = string.Join("\n",
+			"l r0 d0 Setting",
+			"add r1 r0 25",
+			"sgt r2 r1 150",
+			"slt r3 r1 160",
+			"and r0 r2 r3",
+			"s d1 Setting r0",
+			"yield"
+		);
+		Ic10CompileResult rangeOpt = Ic10Compiler.Compile(rangeSrc, "ShiftedRange", minify: true, profile: Ic10ChipProfile.Vanilla);
+		Assert.True(rangeOpt.Success);
+		AssertVmEquivalent(rangeSrc, rangeOpt.Code, ticks: 1, (_, vm) => vm.SetDevice("d0", "Setting", 130.0));
+		AssertVmEquivalent(rangeSrc, rangeOpt.Code, ticks: 1, (_, vm) => vm.SetDevice("d0", "Setting", 100.0));
+
+		// Sound identities folded in Ic10PeepholePasses:
+		string idSrc = string.Join("\n",
+			"l r0 d0 Setting",
+			"abs r1 r0",
+			"abs r2 r1",
+			"min r3 r2 r2",
+			"seqz r4 r3",
+			"seqz r5 r4",
+			"select r6 r5 10 20",
+			"sub r7 0 r6",
+			"sub r8 0 r7",
+			"s d1 Setting r8",
+			"yield"
+		);
+		Ic10CompileResult idOpt = Ic10Compiler.Compile(idSrc, "Identities", minify: true, profile: Ic10ChipProfile.Vanilla);
+		Assert.True(idOpt.Success);
+		Assert.True(idOpt.LineCount <= 5, $"Expected sound identities to collapse, got:\n{idOpt.Code}");
+		AssertVmEquivalent(idSrc, idOpt.Code, ticks: 1, (_, vm) => vm.SetDevice("d0", "Setting", -7.5));
+		AssertVmEquivalent(idSrc, idOpt.Code, ticks: 1, (_, vm) => vm.SetDevice("d0", "Setting", 0.0));
+	}
+
+	[Fact]
+	public void SyntaxHighlighter_MatchesIsaDevicePinRange() {
+		Assert.True(Ic10SyntaxHighlighter.IsRegisterOrDevice("d0"));
+		Assert.True(Ic10SyntaxHighlighter.IsRegisterOrDevice("d5"));
+		Assert.True(Ic10SyntaxHighlighter.IsRegisterOrDevice("db"));
+		Assert.True(Ic10SyntaxHighlighter.IsRegisterOrDevice("d0:0"));
+		Assert.True(Ic10SyntaxHighlighter.IsRegisterOrDevice("dr0:1"));
+		Assert.False(Ic10SyntaxHighlighter.IsRegisterOrDevice("d6"));
+		Assert.False(Ic10SyntaxHighlighter.IsRegisterOrDevice("d15"));
 	}
 
 

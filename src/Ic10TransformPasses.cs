@@ -13,12 +13,6 @@ namespace Stationeers.Compiler;
 /// leaf subroutine specialisation (partial evaluation), and bounds-safe <c>poke</c> switch-to-stack-LUT lowering.
 /// </summary>
 internal static class Ic10TransformPasses {
-	private static readonly HashSet<string> StackOps = new(StringComparer.Ordinal) {
-		"push", "pop", "peek", "poke", "get", "put", "getd", "putd", "clr", "clrd"
-	};
-
-	private static int _labelCounter;
-
 	/// <summary>Runs all high-level loop/call/switch transforms once. Returns <c>true</c> if IR changed.</summary>
 	public static bool Run(Ic10Program program, int targetMaxLines = 128, int targetStackSize = 512) {
 		if (program.HasDynamicJumps || program.HasIndirectRegisters || program.Instructions.Count == 0) {
@@ -43,23 +37,24 @@ internal static class Ic10TransformPasses {
 		Dictionary<string, int> refCounts = Ic10Cfg.CountLabelReferences(insns);
 
 		for (int i = 0; i + 3 < insns.Count; i++) {
-			if (TryRotateLoopAt(insns, i, refCounts)) {
+			if (TryRotateLoopAt(program, i, refCounts)) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	private static bool TryRotateLoopAt(List<Ic10Instruction> insns, int i, Dictionary<string, int> refCounts) {
+	private static bool TryRotateLoopAt(Ic10Program program, int i, Dictionary<string, int> refCounts) {
+		List<Ic10Instruction> insns = program.Instructions;
 		if (!IsSingleRefLabel(insns[i], refCounts, out string loopLbl)) return false;
 
 		Ic10Instruction headerBr = insns[i + 1];
 		if (!TryGetInvertibleHeaderBranch(headerBr, out string invOp, out string exitLbl)) return false;
 
 		int backJumpIdx = FindStraightLineBackJump(insns, i + 2, loopLbl);
-		if (backJumpIdx < i + 3 || !HasImmediateLabel(insns, backJumpIdx + 1, exitLbl)) return false;
+		if (backJumpIdx < i + 3 || !Ic10Cfg.HasImmediateFollowingLabel(insns, backJumpIdx + 1, exitLbl)) return false;
 
-		string bodyLbl = "__rot_" + (++_labelCounter).ToString(CultureInfo.InvariantCulture);
+		string bodyLbl = "__rot_" + program.NextTransformLabelId().ToString(CultureInfo.InvariantCulture);
 		Ic10Instruction guardBr = headerBr.Clone();
 		Ic10Instruction latchBr = headerBr.Clone();
 		latchBr.Opcode = Ic10Isa.RelativeToAbsolute(invOp);
@@ -103,15 +98,6 @@ internal static class Ic10TransformPasses {
 		return -1;
 	}
 
-	private static bool HasImmediateLabel(List<Ic10Instruction> insns, int startIdx, string labelName) {
-		for (int k = startIdx; k < insns.Count && insns[k].IsLabel; k++) {
-			if (string.Equals(insns[k].LabelName, labelName, StringComparison.Ordinal)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
 	/// <summary>
 	/// Unrolls small constant-trip counted do-while loops (<c>move rI start; loop: body; add rI rI step; b* rI end loop</c>)
 	/// when trip count is 1..6 and total unrolled instructions &lt;= 24, exposing the body to constant folding.
@@ -119,7 +105,7 @@ internal static class Ic10TransformPasses {
 	public static bool UnrollSmallCountedLoops(Ic10Program program, int targetMaxLines = 128) {
 		List<Ic10Instruction> insns = program.Instructions;
 		int effectiveMaxLines = targetMaxLines > 0 ? targetMaxLines : 128;
-		int currentRealLines = CountRealInstructions(insns);
+		int currentRealLines = Ic10Cfg.CountRealInstructions(insns);
 		Dictionary<string, int> refCounts = Ic10Cfg.CountLabelReferences(insns);
 
 		for (int i = 1; i + 3 < insns.Count; i++) {
@@ -128,14 +114,6 @@ internal static class Ic10TransformPasses {
 			}
 		}
 		return false;
-	}
-
-	private static int CountRealInstructions(List<Ic10Instruction> insns) {
-		int count = 0;
-		for (int i = 0; i < insns.Count; i++) {
-			if (!insns[i].IsLabel) count++;
-		}
-		return count;
 	}
 
 	private static bool TryUnrollCountedLoopAt(
@@ -353,7 +331,7 @@ internal static class Ic10TransformPasses {
 		if (scratchReg < 0) return false;
 
 		Ic10SourceLocation origin = insns[i].Origin;
-		List<Ic10Instruction> dispatch = BuildSwitchDispatch(firstCase, lutBase, k, selReg, dstReg, scratchReg, endLbl, origin);
+		List<Ic10Instruction> dispatch = BuildSwitchDispatch(program, firstCase, lutBase, k, selReg, dstReg, scratchReg, endLbl, origin);
 		insns.RemoveRange(i, k);
 		insns.InsertRange(i, dispatch);
 
@@ -436,6 +414,7 @@ internal static class Ic10TransformPasses {
 	}
 
 	private static List<Ic10Instruction> BuildSwitchDispatch(
+		Ic10Program program,
 		int firstCase,
 		int lutBase,
 		int count,
@@ -445,7 +424,7 @@ internal static class Ic10TransformPasses {
 		string endLbl,
 		Ic10SourceLocation origin
 	) {
-		string fallthroughLbl = "__swdef_" + (++_labelCounter).ToString(CultureInfo.InvariantCulture);
+		string fallthroughLbl = "__swdef_" + program.NextTransformLabelId().ToString(CultureInfo.InvariantCulture);
 		List<Ic10Instruction> dispatch = new() {
 			new Ic10Instruction { Opcode = "trunc", Args = new List<Ic10Operand> { Ic10Operand.FromRegister(scratchReg), Ic10Operand.FromRegister(selReg) }, Origin = origin },
 			new Ic10Instruction { Opcode = "bne", Args = new List<Ic10Operand> { Ic10Operand.FromRegister(scratchReg), Ic10Operand.FromRegister(selReg), Ic10Operand.FromLabel(fallthroughLbl) }, Origin = origin }
@@ -508,7 +487,7 @@ internal static class Ic10TransformPasses {
 		for (int i = subIdx + 1; i < insns.Count && list.Count <= 8; i++) {
 			Ic10Instruction cur = insns[i];
 			if (cur.IsLabel || cur.Keep) return false;
-			if (IsReturnJump(cur)) {
+			if (cur.IsReturnJump) {
 				body = list;
 				return list.Count > 0;
 			}
@@ -517,12 +496,6 @@ internal static class Ic10TransformPasses {
 		}
 		return false;
 	}
-
-	private static bool IsReturnJump(Ic10Instruction insn) =>
-		insn.Opcode == "j"
-		&& insn.Args.Count == 1
-		&& insn.Args[0].Kind == Ic10OperandKind.Register
-		&& insn.Args[0].RegisterIndex == Ic10Isa.RegRa;
 
 	private static bool TouchesReturnAddress(Ic10Instruction insn) {
 		const uint raMask = 1u << Ic10Isa.RegRa;
@@ -535,7 +508,7 @@ internal static class Ic10TransformPasses {
 		for (int i = 0; i < insns.Count; i++) {
 			Ic10Instruction insn = insns[i];
 			if (insn.IsLabel) continue;
-			if (StackOps.Contains(insn.Opcode) || (insn.GetReadMask() & spMask) != 0u || (insn.GetWriteMask() & spMask) != 0u) {
+			if (Ic10Isa.StackOps.Contains(insn.Opcode) || (insn.GetReadMask() & spMask) != 0u || (insn.GetWriteMask() & spMask) != 0u) {
 				return true;
 			}
 		}

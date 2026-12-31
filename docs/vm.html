@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Reference VM | Stationeers Compiler</title>
+	<meta name="description" content="API reference for Reference VM in Stationeers Compiler.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Compiler</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./compiler.html">Compiler</a></li>
+					<li><a href="./vm.html" aria-current="page">Reference VM</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+	<main class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#ic10reference-vm">Ic10ReferenceVm</a></li>
+			</ul>
+		</aside>
+		<div class="page-content">
+			<section class="page-intro">
+				<h1 id="main-content" tabindex="-1">Reference VM</h1>
+				<p class="lead">Public API types in Vm (1 type).</p>
+			</section>
+			<section>
+				<h2 id="ic10reference-vm"><code>Ic10ReferenceVm</code></h2>
+				<p class="decl">public sealed class Ic10ReferenceVm &middot; Stationeers.Compiler.Vm &middot; src/Vm/Ic10ReferenceVm.cs</p>
+				<p>Deterministic in-process IC10 virtual machine used to verify semantic equivalence between unminified and optimised compiler outputs across multi-tick execution.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10reference-vm-members" class="table-wrapper">
+					<table>
+						<caption id="ic10reference-vm-members">Ic10ReferenceVm Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public readonly double[] Registers</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int MaxOpsPerTick { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Dictionary&lt;string, Dictionary&lt;string, double&gt;&gt; Devices { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public List&lt;(string Device, string Property, double Value)&gt; WriteTrace { get; }</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int InstructionsExecuted { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10ReferenceVm(int stackSize = 512, int maxOpsPerTick = 128)</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public void SetDevice(string device, string property, double value)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Sets a device property value in the simulated network.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public double GetDevice(string device, string property)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Reads a device property value from the simulated network, defaulting to <code>0</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public void Load(string code)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Loads and parses an IC10 script into the VM.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public void RunTicks(int ticks, Action&lt;int, Ic10ReferenceVm&gt; beforeTick = null)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Executes up to <code>ticks</code> ticks (each tick runs up to 128 instructions or until <code>yield</code>).</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+	</main>
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Compiler &middot; MIT Licence &middot; Generated from source XML comments.</p>
+		</div>
+	</footer>
+	<script src="./search-index.js"></script>
+	<script src="./search.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+name: API / feature request
+description: Propose a new helper, API addition, or change.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behaviour
+      description: Target type, signature sketch, or contract.
+    validations:
+      required: true
+
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Use case / consuming mods
+      description: What duplication or problem this solves across Stationeers mods.
+    validations:
+      required: true

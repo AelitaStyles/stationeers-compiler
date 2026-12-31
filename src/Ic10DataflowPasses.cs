@@ -12,25 +12,6 @@ namespace Stationeers.Compiler;
 /// liveness-driven dead-store elimination.
 /// </summary>
 internal static class Ic10DataflowPasses {
-	private static readonly Dictionary<string, Func<double, bool>> UnaryBranchEvaluators = new(StringComparer.Ordinal) {
-		["beqz"] = a => Ic10Isa.IsZero(a),
-		["bnez"] = a => !Ic10Isa.IsZero(a),
-		["bltz"] = a => a < 0.0,
-		["bgtz"] = a => a > 0.0,
-		["blez"] = a => a <= 0.0,
-		["bgez"] = a => a >= 0.0,
-		["bnan"] = a => double.IsNaN(a)
-	};
-
-	private static readonly Dictionary<string, Func<double, double, bool>> BinaryBranchEvaluators = new(StringComparer.Ordinal) {
-		["beq"] = (a, b) => Ic10Isa.AreNumbersEqual(a, b),
-		["bne"] = (a, b) => !Ic10Isa.AreNumbersEqual(a, b),
-		["blt"] = (a, b) => a < b,
-		["bgt"] = (a, b) => a > b,
-		["ble"] = (a, b) => a <= b,
-		["bge"] = (a, b) => a >= b
-	};
-
 	/// <summary>Runs all dataflow passes once; returns <c>true</c> if the program changed.</summary>
 	public static bool Run(Ic10Program program) {
 		bool changed = false;
@@ -308,16 +289,13 @@ internal static class Ic10DataflowPasses {
 	/// <summary>Evaluates a conditional branch whose compared operands are compile-time constants.</summary>
 	private static bool TryEvaluateConstantBranch(Ic10Instruction insn, out bool taken) {
 		taken = false;
-		string op = Ic10Isa.RelativeToAbsolute(insn.Opcode);
 		List<Ic10Operand> args = insn.Args;
 
-		if (args.Count == 2 && args[0].IsNumber && UnaryBranchEvaluators.TryGetValue(op, out Func<double, bool> uEval)) {
-			taken = uEval(args[0].NumberValue);
-			return true;
+		if (args.Count == 2 && args[0].IsNumber) {
+			return Ic10Isa.TryEvalUnaryBranch(insn.Opcode, args[0].NumberValue, out taken);
 		}
-		if (args.Count == 3 && args[0].IsNumber && args[1].IsNumber && BinaryBranchEvaluators.TryGetValue(op, out Func<double, double, bool> bEval)) {
-			taken = bEval(args[0].NumberValue, args[1].NumberValue);
-			return true;
+		if (args.Count == 3 && args[0].IsNumber && args[1].IsNumber) {
+			return Ic10Isa.TryEvalBinaryBranch(insn.Opcode, args[0].NumberValue, args[1].NumberValue, out taken, includeApprox: false);
 		}
 		return false;
 	}

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="light dark">
+	<title>Compiler | Stationeers Compiler</title>
+	<meta name="description" content="API reference for Compiler in Stationeers Compiler.">
+	<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+	<header class="site-header">
+		<div class="header-inner">
+			<a class="site-brand" href="./index.html">Stationeers Compiler</a>
+			<nav class="primary-nav" aria-label="Primary">
+				<ul>
+					<li><a href="./index.html">Overview</a></li>
+					<li><a href="./compiler.html" aria-current="page">Compiler</a></li>
+					<li><a href="./vm.html">Reference VM</a></li>
+				</ul>
+			</nav>
+		</div>
+	</header>
+	<main class="page-layout">
+		<aside class="page-toc" aria-label="On this page">
+			<p class="page-toc-title">On this page</p>
+			<ul>
+				<li><a href="#ic10chip-profile">Ic10ChipProfile</a></li>
+				<li><a href="#ic10compile-result">Ic10CompileResult</a></li>
+				<li><a href="#ic10compiler">Ic10Compiler</a></li>
+				<li><a href="#ic10diagnostic">Ic10Diagnostic</a></li>
+				<li><a href="#ic10diagnostic-severity">Ic10DiagnosticSeverity</a></li>
+				<li><a href="#ic10linter">Ic10Linter</a></li>
+				<li><a href="#ic10source-location">Ic10SourceLocation</a></li>
+				<li><a href="#ic10source-map">Ic10SourceMap</a></li>
+				<li><a href="#ic10symbol-info">Ic10SymbolInfo</a></li>
+				<li><a href="#ic10symbol-kind">Ic10SymbolKind</a></li>
+				<li><a href="#ic10syntax-highlighter">Ic10SyntaxHighlighter</a></li>
+			</ul>
+		</aside>
+		<div class="page-content">
+			<section class="page-intro">
+				<h1 id="main-content" tabindex="-1">Compiler</h1>
+				<p class="lead">Public API types in Compiler (11 types).</p>
+			</section>
+			<section>
+				<h2 id="ic10chip-profile"><code>Ic10ChipProfile</code></h2>
+				<p class="decl">public sealed class Ic10ChipProfile &middot; Stationeers.Compiler &middot; src/Ic10ChipProfile.cs</p>
+				<p>Hardware limits for a target Stationeers programmable chip profile.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10chip-profile-members" class="table-wrapper">
+					<table>
+						<caption id="ic10chip-profile-members">Ic10ChipProfile Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public string Name { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int MaxLines { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int MaxBytes { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int OpsPerTick { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int StackSize { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10ChipProfile(string name, int maxLines, int maxBytes, int opsPerTick, int stackSize)</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly Ic10ChipProfile Vanilla = new(&quot;vanilla&quot;, 128, 4096, 128, 512)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly Ic10ChipProfile Ic08 = new(&quot;ic08&quot;, 256, 8192, 128, 256)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly Ic10ChipProfile Ic10 = new(&quot;ic10&quot;, 512, 16384, 128, 512)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly Ic10ChipProfile Ic8S = new(&quot;ic8s&quot;, 256, 8192, 256, 512)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly Ic10ChipProfile Ic20 = new(&quot;ic20&quot;, 1024, 32768, 128, 1024)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly Ic10ChipProfile Ic1S = new(&quot;ic1s&quot;, 512, 16384, 256, 1024)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly Ic10ChipProfile Ic2S = new(&quot;ic2s&quot;, 1024, 32768, 256, 2048)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly Ic10ChipProfile Ic1X = new(&quot;ic1x&quot;, 512, 16384, 512, 2048)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static readonly IReadOnlyList&lt;Ic10ChipProfile&gt; All</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool TryParse(string name, out Ic10ChipProfile profile)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Looks up a chip profile by case-insensitive name (for example, <code>vanilla</code>, <code>ic10</code>, or <code>ic2s</code>).</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10compile-result"><code>Ic10CompileResult</code></h2>
+				<p class="decl">public sealed class Ic10CompileResult &middot; Stationeers.Compiler &middot; src/Ic10Compiler.cs</p>
+				<p>Result of preprocessing and optionally optimising an IC10 script.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10compile-result-members" class="table-wrapper">
+					<table>
+						<caption id="ic10compile-result-members">Ic10CompileResult Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public bool Success { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string ErrorMessage { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string Code { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int LineCount { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int ByteCount { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int EstimatedMaxOpsPerTick { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">Worst-case acyclic instruction count between <code>yield</code>/<code>sleep</code> boundaries.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10SourceMap SourceMap { get; set; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10compiler"><code>Ic10Compiler</code></h2>
+				<p class="decl">public static class Ic10Compiler &middot; Stationeers.Compiler &middot; src/Ic10Compiler.cs</p>
+				<p>Multi-pass optimising IC10 compiler driver with fast-preview vs full-export modes and a hard 1024-line / 32768-byte guardrail for modded chips.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10compiler-members" class="table-wrapper">
+					<table>
+						<caption id="ic10compiler-members">Ic10Compiler Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public const int MaxOptimisedLines = 1024</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public const int MaxRawInputBytes = 131072</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Ic10CompileResult Compile( string source, string rootFileName, bool minify, Ic10ChipProfile profile, Func&lt;string, string&gt; includeResolver = null, Func&lt;string, int?&gt; enumResolver = null, bool aggressive = true )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Expands <code>#include</code> directives and optionally runs the optimising compiler pipeline on <code>source</code> using the limits defined by <code>profile</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static Ic10CompileResult Compile( string source, string rootFileName, bool minify, Func&lt;string, string&gt; includeResolver = null, Func&lt;string, int?&gt; enumResolver = null, bool aggressive = true, int targetMaxLines = 128, int targetStackSize = 512, int targetOpsPerTick = 128 )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Expands <code>#include</code> directives and optionally runs the optimising compiler pipeline on <code>source</code>. Set <code>aggressive</code> to <code>false</code> for instant live-typing previews and <code>true</code> for full export optimisation.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10diagnostic"><code>Ic10Diagnostic</code></h2>
+				<p class="decl">public sealed class Ic10Diagnostic &middot; Stationeers.Compiler &middot; src/Ic10Linter.cs</p>
+				<p>Structured diagnostic produced by <code>Ic10Linter</code>.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10diagnostic-members" class="table-wrapper">
+					<table>
+						<caption id="ic10diagnostic-members">Ic10Diagnostic Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public string Code { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10DiagnosticSeverity Severity { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string File { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int Line { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">1-based line number.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int Column { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">1-based column number.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int EndColumn { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">1-based end column (exclusive).</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string Message { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10Diagnostic( string code, Ic10DiagnosticSeverity severity, string file, int line, int column, int endColumn, string message )</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public override string ToString()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10diagnostic-severity"><code>Ic10DiagnosticSeverity</code></h2>
+				<p class="decl">public enum Ic10DiagnosticSeverity &middot; Stationeers.Compiler &middot; src/Ic10Linter.cs</p>
+				<p>Severity level for an <code>Ic10Diagnostic</code>.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10diagnostic-severity-members" class="table-wrapper">
+					<table>
+						<caption id="ic10diagnostic-severity-members">Ic10DiagnosticSeverity Values</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>Error = 1</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Warning = 2</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Info = 3</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">-</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10linter"><code>Ic10Linter</code></h2>
+				<p class="decl">public static class Ic10Linter &middot; Stationeers.Compiler &middot; src/Ic10Linter.cs</p>
+				<p>Pure C# IC10 static analyser and symbol extractor shared by the CLI linter and LSP server.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10linter-members" class="table-wrapper">
+					<table>
+						<caption id="ic10linter-members">Ic10Linter Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public static bool IsKnownOpcode(string opcode)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns <code>true</code> if <code>opcode</code> is a recognised IC10 instruction or directive.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static IReadOnlyList&lt;string&gt; GetAllKnownOpcodes()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns all known IC10 opcodes and directives.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static List&lt;Ic10SymbolInfo&gt; ExtractSymbols(string source)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Extracts labels, <code>define</code> constants, and <code>alias</code> declarations from <code>source</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static List&lt;Ic10Diagnostic&gt; Lint( string source, string fileName = &quot;&lt;stdin&gt;&quot;, Ic10ChipProfile profile = null, Func&lt;string, string&gt; includeResolver = null, bool includeBudgetChecks = true )</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Analyses an IC10 script and returns structured errors and warnings.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10source-location"><code>Ic10SourceLocation</code></h2>
+				<p class="decl">public readonly struct Ic10SourceLocation &middot; Stationeers.Compiler &middot; src/Ic10Compiler.cs</p>
+				<p>Original source file and 1-based line number for an emitted IC10 output line.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10source-location-members" class="table-wrapper">
+					<table>
+						<caption id="ic10source-location-members">Ic10SourceLocation Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public readonly string File</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public readonly int Line</code></td>
+								<td data-label="Kind">Field</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10SourceLocation(string file, int line)</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public override string ToString()</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">-</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10source-map"><code>Ic10SourceMap</code></h2>
+				<p class="decl">public sealed class Ic10SourceMap &middot; Stationeers.Compiler &middot; src/Ic10Compiler.cs</p>
+				<p>Maps 0-based emitted IC10 chip line numbers back to their original source file and 1-based line.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10source-map-members" class="table-wrapper">
+					<table>
+						<caption id="ic10source-map-members">Ic10SourceMap Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public Ic10SourceMap()</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10SourceMap(List&lt;Ic10SourceLocation&gt; lines)</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public void AddMapping(Ic10SourceLocation location)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Appends a source mapping for the next emitted 0-based output line.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public bool TryResolve(int zeroBasedOutputLine, out Ic10SourceLocation location)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Resolves a 0-based chip error line index to its original source location.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10symbol-info"><code>Ic10SymbolInfo</code></h2>
+				<p class="decl">public sealed class Ic10SymbolInfo &middot; Stationeers.Compiler &middot; src/Ic10Linter.cs</p>
+				<p>Symbol declaration located in an IC10 source document.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10symbol-info-members" class="table-wrapper">
+					<table>
+						<caption id="ic10symbol-info-members">Ic10SymbolInfo Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public string Name { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10SymbolKind Kind { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public string Value { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int Line { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">1-based line number.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public int Column { get; }</code></td>
+								<td data-label="Kind">Property</td>
+								<td data-label="Summary">1-based column number.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public Ic10SymbolInfo(string name, Ic10SymbolKind kind, string value, int line, int column)</code></td>
+								<td data-label="Kind">Constructor</td>
+								<td data-label="Summary">-</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10symbol-kind"><code>Ic10SymbolKind</code></h2>
+				<p class="decl">public enum Ic10SymbolKind &middot; Stationeers.Compiler &middot; src/Ic10Linter.cs</p>
+				<p>Kind of top-level IC10 symbol extracted from source text.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10symbol-kind-members" class="table-wrapper">
+					<table>
+						<caption id="ic10symbol-kind-members">Ic10SymbolKind Values</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>Label = 1</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Define = 2</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>Alias = 3</code></td>
+								<td data-label="Kind">Value</td>
+								<td data-label="Summary">-</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10syntax-highlighter"><code>Ic10SyntaxHighlighter</code></h2>
+				<p class="decl">public static class Ic10SyntaxHighlighter &middot; Stationeers.Compiler &middot; src/Ic10SyntaxHighlighter.cs</p>
+				<p>Single-pass IC10 syntax highlighter emitting TextMeshPro <code>&lt;color=#...&gt;</code> markup in a restrained terminal palette while preserving exact 1:1 visible character counts and line breaks.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10syntax-highlighter-members" class="table-wrapper">
+					<table>
+						<caption id="ic10syntax-highlighter-members">Ic10SyntaxHighlighter Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public const int MaxVanillaLineLength = 90</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">-</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static string Highlight(string source)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Formats IC10 source into TMP rich text for live editing or read-only preview.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static string BuildLineNumbers(string source, int highlightZeroBasedLine = -1, int activeZeroBasedLine = -1)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Builds a 1-based line-number gutter string matching the number of lines in <code>source</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static int CountLines(string source)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Counts logical lines in <code>source</code> (minimum 1).</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+		</div>
+	</main>
+	<footer class="site-footer">
+		<div class="footer-inner">
+			<p>Stationeers Compiler &middot; MIT Licence &middot; Generated from source XML comments.</p>
+		</div>
+	</footer>
+	<script src="./search-index.js"></script>
+	<script src="./search.js"></script>
+</body>
+</html>
