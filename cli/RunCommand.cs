@@ -15,6 +15,7 @@ internal static class RunCommand {
 		public int Ticks { get; set; } = 1;
 		public bool CompileFirst { get; set; }
 		public bool VerifyEquivalence { get; set; }
+		public bool AllowLongStrings { get; set; }
 		public Ic10ChipProfile Profile { get; set; } = Ic10ChipProfile.Vanilla;
 		public List<string> IncludeDirs { get; } = new();
 		public List<(string Device, string Property, double Value)> DeviceInputs { get; } = new();
@@ -26,7 +27,7 @@ internal static class RunCommand {
 			return 2;
 		}
 		if (string.IsNullOrEmpty(opts.InputPath)) {
-			Console.Error.WriteLine("Usage: ic10c run <file|-> [--ticks N] [--compile] [--verify] [--chip <name>] [--device d0:Prop=Val]");
+			Console.Error.WriteLine("Usage: ic10c run <file|-> [--ticks N] [--compile] [--verify] [--vt10] [--chip <name>] [--device d0:Prop=Val]");
 			return 2;
 		}
 		if (!CliIo.TryReadSource(opts.InputPath, out string source, out string displayName, out string readErr)) {
@@ -96,7 +97,7 @@ internal static class RunCommand {
 	}
 
 	private static Ic10ReferenceVm CreateVm(RunArgs opts, string code) {
-		Ic10ReferenceVm vm = new(opts.Profile.StackSize, opts.Profile.OpsPerTick);
+		Ic10ReferenceVm vm = new(opts.Profile.StackSize, opts.Profile.OpsPerTick, opts.AllowLongStrings);
 		for (int i = 0; i < opts.DeviceInputs.Count; i++) {
 			(string dev, string prop, double val) = opts.DeviceInputs[i];
 			vm.SetDevice(dev, prop, val);
@@ -172,6 +173,7 @@ internal static class RunCommand {
 		error = string.Empty;
 		if (arg == "--compile") { opts.CompileFirst = true; return true; }
 		if (arg == "--verify") { opts.VerifyEquivalence = true; return true; }
+		if (arg == "--vt10") { opts.AllowLongStrings = true; return true; }
 		if (arg == "--ticks") return TryParseTicks(args, ref i, opts, out error);
 		if (arg == "--device") return TryParseDeviceInput(args, ref i, opts, out error);
 		if (arg == "-I" || arg == "--include") return TryParseInclude(args, ref i, arg, opts, out error);

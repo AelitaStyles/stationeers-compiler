@@ -17,6 +17,7 @@ internal sealed class LspSession {
 	private readonly Action<string> _send;
 	private readonly Ic10ChipProfile _profile;
 	private readonly IReadOnlyList<string> _includeDirs;
+	private readonly bool _allowLongStrings;
 
 	public bool ShutdownRequested { get; private set; }
 	public bool ExitRequested { get; private set; }
@@ -24,11 +25,13 @@ internal sealed class LspSession {
 	public LspSession(
 		Action<string> sendMessage,
 		Ic10ChipProfile profile = null,
-		IReadOnlyList<string> includeDirs = null
+		IReadOnlyList<string> includeDirs = null,
+		bool allowLongStrings = false
 	) {
 		_send = sendMessage ?? throw new ArgumentNullException(nameof(sendMessage));
 		_profile = profile ?? Ic10ChipProfile.Vanilla;
 		_includeDirs = includeDirs;
+		_allowLongStrings = allowLongStrings;
 	}
 
 	/// <summary>Processes a single JSON-RPC 2.0 request or notification payload.</summary>
@@ -123,7 +126,7 @@ internal sealed class LspSession {
 	private void PublishDiagnostics(string uri, string text) {
 		string path = UriToPath(uri);
 		Func<string, string> resolver = CliIo.CreateIncludeResolver(path, _includeDirs);
-		List<Ic10Diagnostic> diags = Ic10Linter.Lint(text, path, _profile, resolver);
+		List<Ic10Diagnostic> diags = Ic10Linter.Lint(text, path, _profile, resolver, allowLongStrings: _allowLongStrings);
 
 		JsonArray items = new();
 		for (int i = 0; i < diags.Count; i++) {

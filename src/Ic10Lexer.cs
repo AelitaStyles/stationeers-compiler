@@ -198,12 +198,13 @@ internal static class Ic10Lexer {
 			value = Ic10CodeGen.ComputeCrc32Signed(tok.Substring(6, tok.Length - 8));
 			return true;
 		}
-		if (tok.StartsWith("STR(\"", StringComparison.Ordinal) && tok.EndsWith("\")", StringComparison.Ordinal) && tok.Length >= 7) {
-			string inner = tok.Substring(5, tok.Length - 7);
-			if (inner.Length <= 6 && Ic10CodeGen.TryPackAsciiString(inner, out long packed)) {
-				value = packed;
-				return true;
-			}
+		if (Ic10StringLiterals.TryExtractStrInner(tok, out string strInner)
+			&& strInner.Length > 0
+			&& strInner.Length <= Ic10StringLiterals.MaxVanillaStringLength
+			&& strInner.IndexOf('#') < 0
+			&& Ic10CodeGen.TryPackAsciiString(strInner, out long packed)) {
+			value = packed;
+			return true;
 		}
 		return false;
 	}

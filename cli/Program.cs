@@ -55,6 +55,7 @@ public static class Program {
 		Console.WriteLine();
 		Console.WriteLine("Options:");
 		Console.WriteLine("  --chip <name>    vanilla, ic08, ic10, ic8s, ic20, ic1s, ic2s, ic1x");
+		Console.WriteLine("  --vt10           Opt-in to VT10 long STR(\"...\") literals (up to 256 chars)");
 		Console.WriteLine("  -I <dir>         Add #include search directory");
 		return 0;
 	}

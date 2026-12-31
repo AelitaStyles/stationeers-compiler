@@ -113,14 +113,15 @@ public static class Ic10Linter {
 		string fileName = "<stdin>",
 		Ic10ChipProfile profile = null,
 		Func<string, string> includeResolver = null,
-		bool includeBudgetChecks = true
+		bool includeBudgetChecks = true,
+		bool allowLongStrings = false
 	) {
 		Ic10ChipProfile target = profile ?? Ic10ChipProfile.Vanilla;
 		List<Ic10Diagnostic> diagnostics = new();
 		string safeSource = source ?? string.Empty;
 		string[] lines = Ic10Lexer.SplitLines(safeSource);
 
-		LintState state = new(fileName, target, diagnostics);
+		LintState state = new(fileName, target, diagnostics, allowLongStrings);
 		ScanSourceLines(lines, state);
 		if (includeBudgetChecks) {
 			Ic10LinterBudgetChecks.CheckExpandedAndBudget(safeSource, fileName, target, includeResolver, state);
@@ -155,14 +156,15 @@ public static class Ic10Linter {
 	}
 
 	private static void CheckLineLength(string raw, int lineNo, LintState state) {
-		if (raw.Length > Ic10SyntaxHighlighter.MaxVanillaLineLength) {
+		int limit = Ic10StringLiterals.GetEffectiveLineLengthLimit(raw, state.AllowLongStrings);
+		if (raw.Length > limit) {
 			state.Add(
 				"IC002",
 				Ic10DiagnosticSeverity.Warning,
 				lineNo,
-				Ic10SyntaxHighlighter.MaxVanillaLineLength + 1,
+				limit + 1,
 				raw.Length + 1,
-				$"Line exceeds {Ic10SyntaxHighlighter.MaxVanillaLineLength} chars ({raw.Length})."
+				$"Line exceeds {limit} chars ({raw.Length})."
 			);
 		}
 	}
@@ -209,6 +211,7 @@ public static class Ic10Linter {
 		Ic10SymbolKind kind = first.Text == "define" ? Ic10SymbolKind.Define : Ic10SymbolKind.Alias;
 		state.Declarations[nameTok.Text] = new Ic10SymbolInfo(nameTok.Text, kind, valTok.Text, lineNo, nameTok.StartCol);
 		state.UsedIdentifiers.Add(valTok.Text);
+		ValidateMacroToken(valTok, lineNo, state);
 	}
 
 	private static void InspectInstruction(List<Ic10TokenSpan> tokens, int lineNo, LintState state) {
@@ -219,6 +222,12 @@ public static class Ic10Linter {
 
 		CheckStackAddress(tokens, lineNo, state);
 		RecordTokenReferences(op.Text, tokens, lineNo, state);
+	}
+
+	private static void ValidateMacroToken(Ic10TokenSpan token, int lineNo, LintState state) {
+		if (!Ic10StringLiterals.TryValidateMacroToken(token.Text, state.AllowLongStrings, out string message)) {
+			state.Add("IC013", Ic10DiagnosticSeverity.Error, lineNo, token.StartCol, token.EndCol, message);
+		}
 	}
 
 	private static void CheckStackAddress(List<Ic10TokenSpan> tokens, int lineNo, LintState state) {
@@ -249,6 +258,7 @@ public static class Ic10Linter {
 	private static void RecordTokenReferences(string op, List<Ic10TokenSpan> tokens, int lineNo, LintState state) {
 		for (int i = 1; i < tokens.Count; i++) {
 			state.UsedIdentifiers.Add(tokens[i].Text);
+			ValidateMacroToken(tokens[i], lineNo, state);
 		}
 		if (Ic10Isa.IsBranchOrJump(op) && !Ic10Isa.IsRelativeJump(op) && tokens.Count >= 2) {
 			Ic10TokenSpan target = tokens[tokens.Count - 1];
@@ -307,16 +317,18 @@ public static class Ic10Linter {
 		public string FileName { get; }
 		public Ic10ChipProfile Profile { get; }
 		public List<Ic10Diagnostic> Diagnostics { get; }
+		public bool AllowLongStrings { get; }
 		public Dictionary<string, Ic10SymbolInfo> Labels { get; } = new(StringComparer.Ordinal);
 		public Dictionary<string, Ic10SymbolInfo> Declarations { get; } = new(StringComparer.Ordinal);
 		public HashSet<string> IncludedSymbols { get; } = new(StringComparer.Ordinal);
 		public HashSet<string> UsedIdentifiers { get; } = new(StringComparer.Ordinal);
 		public List<(string Target, int Line, int Col)> BranchTargets { get; } = new();
 
-		public LintState(string fileName, Ic10ChipProfile profile, List<Ic10Diagnostic> diagnostics) {
+		public LintState(string fileName, Ic10ChipProfile profile, List<Ic10Diagnostic> diagnostics, bool allowLongStrings) {
 			FileName = fileName;
 			Profile = profile;
 			Diagnostics = diagnostics;
+			AllowLongStrings = allowLongStrings;
 		}
 
 		public bool IsKnownSymbol(string name) =>

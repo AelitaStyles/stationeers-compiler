@@ -15,6 +15,7 @@ internal static class LintCommand {
 		public Ic10ChipProfile Profile { get; set; } = Ic10ChipProfile.Vanilla;
 		public bool JsonOutput { get; set; }
 		public bool Strict { get; set; }
+		public bool AllowLongStrings { get; set; }
 	}
 
 	public static int Execute(string[] args) {
@@ -23,7 +24,7 @@ internal static class LintCommand {
 			return 2;
 		}
 		if (opts.Inputs.Count == 0) {
-			Console.Error.WriteLine("Usage: ic10c lint <file...|-> [--chip <name>] [-I <dir>] [--json] [--strict]");
+			Console.Error.WriteLine("Usage: ic10c lint <file...|-> [--chip <name>] [-I <dir>] [--vt10] [--json] [--strict]");
 			return 2;
 		}
 
@@ -34,7 +35,7 @@ internal static class LintCommand {
 				return 1;
 			}
 			Func<string, string> resolver = CliIo.CreateIncludeResolver(opts.Inputs[i], opts.IncludeDirs);
-			allDiagnostics.AddRange(Ic10Linter.Lint(source, displayName, opts.Profile, resolver));
+			allDiagnostics.AddRange(Ic10Linter.Lint(source, displayName, opts.Profile, resolver, allowLongStrings: opts.AllowLongStrings));
 		}
 
 		EmitDiagnostics(allDiagnostics, opts.JsonOutput);
@@ -76,6 +77,7 @@ internal static class LintCommand {
 		error = string.Empty;
 		if (arg == "--json") { opts.JsonOutput = true; return true; }
 		if (arg == "--strict") { opts.Strict = true; return true; }
+		if (arg == "--vt10") { opts.AllowLongStrings = true; return true; }
 		if (arg == "-I" || arg == "--include") return TryParseInclude(args, ref i, arg, opts, out error);
 		if (arg == "--chip") return TryParseChip(args, ref i, opts, out error);
 		if (arg.StartsWith("-", StringComparison.Ordinal) && arg.Length > 1) {

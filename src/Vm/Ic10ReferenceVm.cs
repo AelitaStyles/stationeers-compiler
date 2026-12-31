@@ -60,20 +60,28 @@ public sealed class Ic10ReferenceVm {
 	public readonly double[] Registers = new double[18]; // 0..15 = r0..r15, 16 = sp, 17 = ra
 	public double[] Stack { get; }
 	public int MaxOpsPerTick { get; }
+	public bool AllowLongStrings { get; }
 	public Dictionary<string, Dictionary<string, double>> Devices { get; } = new(StringComparer.Ordinal);
 	public List<(string Device, string Property, double Value)> WriteTrace { get; } = new();
 	public int InstructionsExecuted { get; private set; }
 
-	public Ic10ReferenceVm(int stackSize = 512, int maxOpsPerTick = 128) {
+	public Ic10ReferenceVm(int stackSize = 512, int maxOpsPerTick = 128, bool allowLongStrings = false) {
 		Stack = new double[stackSize > 0 ? stackSize : 512];
 		MaxOpsPerTick = maxOpsPerTick > 0 ? maxOpsPerTick : 128;
+		AllowLongStrings = allowLongStrings;
 	}
 
 	private readonly Dictionary<string, double> _defines = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, int> _labels = new(StringComparer.Ordinal);
+	private readonly Dictionary<uint, string> _vt10TextByHandle = new();
+	private readonly Dictionary<string, uint> _vt10HandleByText = new(StringComparer.Ordinal);
 	private readonly List<string[]> _lines = new();
 	private int _pc;
+
+	/// <summary>Attempts to resolve a VT10 interned string handle produced while running with <see cref="AllowLongStrings"/>.</summary>
+	public bool TryResolveVt10String(double handle, out string text) =>
+		Ic10StringLiterals.TryResolveVt10Handle(handle, _vt10TextByHandle, out text);
 
 	/// <summary>Sets a device property value in the simulated network.</summary>
 	public void SetDevice(string device, string property, double value) {
@@ -97,6 +105,8 @@ public sealed class Ic10ReferenceVm {
 		_defines.Clear();
 		_aliases.Clear();
 		_labels.Clear();
+		_vt10TextByHandle.Clear();
+		_vt10HandleByText.Clear();
 		_lines.Clear();
 		_pc = 0;
 		InstructionsExecuted = 0;
@@ -112,7 +122,7 @@ public sealed class Ic10ReferenceVm {
 			if (tokens.Length == 1 && tokens[0].EndsWith(":", StringComparison.Ordinal)) {
 				string lbl = tokens[0].TrimEnd(':');
 				if (!string.IsNullOrEmpty(lbl)) _labels[lbl] = i;
-			} else if (tokens.Length >= 3 && tokens[0].Equals("define", StringComparison.OrdinalIgnoreCase) && Ic10Lexer.TryParseLiteral(tokens[2], out double val)) {
+			} else if (tokens.Length >= 3 && tokens[0].Equals("define", StringComparison.OrdinalIgnoreCase) && TryParseVmLiteral(tokens[2], out double val)) {
 				_defines[tokens[1]] = val;
 			}
 		}
@@ -340,7 +350,21 @@ public sealed class Ic10ReferenceVm {
 			int indirectIdx = ResolveRegisterIndex(resolved);
 			return Registers[indirectIdx];
 		}
-		if (Ic10Lexer.TryParseLiteral(resolved, out double lit)) return lit;
+		if (TryParseVmLiteral(resolved, out double lit)) return lit;
 		throw new InvalidOperationException($"Cannot evaluate IC10 operand '{token}'");
+	}
+
+	private bool TryParseVmLiteral(string token, out double value) {
+		if (Ic10Lexer.TryParseLiteral(token, out value)) {
+			return true;
+		}
+		if (AllowLongStrings
+			&& Ic10StringLiterals.TryValidateMacroToken(token, allowLongStrings: true, out _)
+			&& Ic10StringLiterals.TryExtractStrInner(token, out string inner)) {
+			value = Ic10StringLiterals.InternVt10String(inner, _vt10TextByHandle, _vt10HandleByText);
+			return true;
+		}
+		value = 0.0;
+		return false;
 	}
 }

@@ -361,6 +361,66 @@ window.DOCS_INDEX = [
     "summary": "Resolves a 0-based chip error line index to its original source location."
   },
   {
+    "title": "Ic10StringLiterals",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Validation, line-limit helpers, and deterministic FNV-1a handle encoding for vanilla (1..6 byte) and opt-in VT10 (1..256 ASCII character) STR(\u0022...\u0022) IC10 literals."
+  },
+  {
+    "title": "Ic10StringLiterals.MaxVanillaStringLength",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Maximum raw character count accepted by vanilla Stationeers PackAscii6."
+  },
+  {
+    "title": "Ic10StringLiterals.MaxVt10StringLength",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Maximum raw character count accepted by VT10\u0027s extended STR(\u0022...\u0022) interner."
+  },
+  {
+    "title": "Ic10StringLiterals.MaxVt10LineLength",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Maximum source line length allowed without IC002 warnings when a line uses a VT10 STR(\u0022...\u0022) literal."
+  },
+  {
+    "title": "Ic10StringLiterals.Vt10HandleTagMask",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Upper 32-bit mask identifying a VT10 interned handle encoded inside an IEEE-754 double."
+  },
+  {
+    "title": "Ic10StringLiterals.Vt10HandleTagValue",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Disjoint VT10 handle tag placed above 48-bit vanilla PackAscii6 values and below 10^15."
+  },
+  {
+    "title": "Ic10StringLiterals.GetEffectiveLineLengthLimit",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Returns the effective line-length budget for line."
+  },
+  {
+    "title": "Ic10StringLiterals.TryExtractStrInner",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Extracts the raw text inside a well-formed STR(\u0022...\u0022) token."
+  },
+  {
+    "title": "Ic10StringLiterals.TryValidateMacroToken",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Validates a STR(\u0022...\u0022) or HASH(\u0022...\u0022) macro token against Stationeers\u0027 parser rules (forbidding # inside quotes) and vanilla or opt-in VT10 string length/ASCII limits. Returns true if valid or not a macro literal; false with a diagnostic message otherwise."
+  },
+  {
+    "title": "Ic10StringLiterals.UnescapeVt10",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10string-literals",
+    "summary": "Unescapes \\n, \\t, and \\\\ sequences matching VT10\u0027s runtime string table."
+  },
+  {
     "title": "Ic10SymbolInfo",
     "page": "Compiler",
     "href": "./compiler.html#ic10symbol-info",
@@ -442,7 +502,13 @@ window.DOCS_INDEX = [
     "title": "Ic10SyntaxHighlighter.Highlight",
     "page": "Compiler",
     "href": "./compiler.html#ic10syntax-highlighter",
-    "summary": "Formats IC10 source into TMP rich text for live editing or read-only preview."
+    "summary": "Formats IC10 source into TMP rich text for live editing or read-only preview using vanilla line limits."
+  },
+  {
+    "title": "Ic10SyntaxHighlighter.Highlight",
+    "page": "Compiler",
+    "href": "./compiler.html#ic10syntax-highlighter",
+    "summary": "Formats IC10 source into TMP rich text for live editing or read-only preview, optionally relaxing the 90-character overflow highlight on lines carrying VT10 STR(\u0022...\u0022) literals."
   },
   {
     "title": "Ic10SyntaxHighlighter.BuildLineNumbers",
@@ -475,6 +541,12 @@ window.DOCS_INDEX = [
     "summary": null
   },
   {
+    "title": "Ic10ReferenceVm.AllowLongStrings",
+    "page": "Reference VM",
+    "href": "./vm.html#ic10reference-vm",
+    "summary": null
+  },
+  {
     "title": "Ic10ReferenceVm.Devices",
     "page": "Reference VM",
     "href": "./vm.html#ic10reference-vm",
@@ -497,6 +569,12 @@ window.DOCS_INDEX = [
     "page": "Reference VM",
     "href": "./vm.html#ic10reference-vm",
     "summary": null
+  },
+  {
+    "title": "Ic10ReferenceVm.TryResolveVt10String",
+    "page": "Reference VM",
+    "href": "./vm.html#ic10reference-vm",
+    "summary": "Attempts to resolve a VT10 interned string handle produced while running with AllowLongStrings."
   },
   {
     "title": "Ic10ReferenceVm.SetDevice",

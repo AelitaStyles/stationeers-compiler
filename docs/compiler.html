@@ -34,6 +34,7 @@
 				<li><a href="#ic10linter">Ic10Linter</a></li>
 				<li><a href="#ic10source-location">Ic10SourceLocation</a></li>
 				<li><a href="#ic10source-map">Ic10SourceMap</a></li>
+				<li><a href="#ic10string-literals">Ic10StringLiterals</a></li>
 				<li><a href="#ic10symbol-info">Ic10SymbolInfo</a></li>
 				<li><a href="#ic10symbol-kind">Ic10SymbolKind</a></li>
 				<li><a href="#ic10syntax-highlighter">Ic10SyntaxHighlighter</a></li>
@@ -42,7 +43,7 @@
 		<div class="page-content">
 			<section class="page-intro">
 				<h1 id="main-content" tabindex="-1">Compiler</h1>
-				<p class="lead">Public API types in Compiler (11 types).</p>
+				<p class="lead">Public API types in Compiler (12 types).</p>
 			</section>
 			<section>
 				<h2 id="ic10chip-profile"><code>Ic10ChipProfile</code></h2>
@@ -329,7 +330,7 @@
 								<td data-label="Summary">Extracts labels, <code>define</code> constants, and <code>alias</code> declarations from <code>source</code>.</td>
 							</tr>
 							<tr>
-								<td data-label="Signature"><code>public static List&lt;Ic10Diagnostic&gt; Lint( string source, string fileName = &quot;&lt;stdin&gt;&quot;, Ic10ChipProfile profile = null, Func&lt;string, string&gt; includeResolver = null, bool includeBudgetChecks = true )</code></td>
+								<td data-label="Signature"><code>public static List&lt;Ic10Diagnostic&gt; Lint( string source, string fileName = &quot;&lt;stdin&gt;&quot;, Ic10ChipProfile profile = null, Func&lt;string, string&gt; includeResolver = null, bool includeBudgetChecks = true, bool allowLongStrings = false )</code></td>
 								<td data-label="Kind">Method</td>
 								<td data-label="Summary">Analyses an IC10 script and returns structured errors and warnings.</td>
 							</tr>
@@ -398,6 +399,64 @@
 								<td data-label="Signature"><code>public bool TryResolve(int zeroBasedOutputLine, out Ic10SourceLocation location)</code></td>
 								<td data-label="Kind">Method</td>
 								<td data-label="Summary">Resolves a 0-based chip error line index to its original source location.</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
+			<section>
+				<h2 id="ic10string-literals"><code>Ic10StringLiterals</code></h2>
+				<p class="decl">public static class Ic10StringLiterals &middot; Stationeers.Compiler &middot; src/Ic10StringLiterals.cs</p>
+				<p>Validation, line-limit helpers, and deterministic FNV-1a handle encoding for vanilla (1..6 byte) and opt-in VT10 (1..256 ASCII character) <code>STR(&quot;...&quot;)</code> IC10 literals.</p>
+				<div tabindex="0" role="region" aria-labelledby="ic10string-literals-members" class="table-wrapper">
+					<table>
+						<caption id="ic10string-literals-members">Ic10StringLiterals Members</caption>
+						<thead><tr><th scope="col">Signature</th><th scope="col">Kind</th><th scope="col">Summary</th></tr></thead>
+						<tbody>
+							<tr>
+								<td data-label="Signature"><code>public const int MaxVanillaStringLength = 6</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">Maximum raw character count accepted by vanilla Stationeers <code>PackAscii6</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public const int MaxVt10StringLength = 256</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">Maximum raw character count accepted by VT10&#39;s extended <code>STR(&quot;...&quot;)</code> interner.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public const int MaxVt10LineLength = 340</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">Maximum source line length allowed without <code>IC002</code> warnings when a line uses a VT10 <code>STR(&quot;...&quot;)</code> literal.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public const ulong Vt10HandleTagMask = 0xFFFF_FFFF_0000_0000UL</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">Upper 32-bit mask identifying a VT10 interned handle encoded inside an IEEE-754 <code>double</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public const ulong Vt10HandleTagValue = 0x0001_5000_0000_0000UL</code></td>
+								<td data-label="Kind">Constant</td>
+								<td data-label="Summary">Disjoint VT10 handle tag placed above 48-bit vanilla <code>PackAscii6</code> values and below <code>10^15</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static int GetEffectiveLineLengthLimit(string line, bool allowLongStrings)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Returns the effective line-length budget for <code>line</code>.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool TryExtractStrInner(string token, out string inner)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Extracts the raw text inside a well-formed <code>STR(&quot;...&quot;)</code> token.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static bool TryValidateMacroToken(string token, bool allowLongStrings, out string errorMessage)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Validates a <code>STR(&quot;...&quot;)</code> or <code>HASH(&quot;...&quot;)</code> macro token against Stationeers&#39; parser rules (forbidding <code>#</code> inside quotes) and vanilla or opt-in VT10 string length/ASCII limits. Returns <code>true</code> if valid or not a macro literal; <code>false</code> with a diagnostic message otherwise.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static string UnescapeVt10(string rawText)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Unescapes <code>\n</code>, <code>\t</code>, and <code>\\</code> sequences matching VT10&#39;s runtime string table.</td>
 							</tr>
 						</tbody>
 					</table>
@@ -491,7 +550,12 @@
 							<tr>
 								<td data-label="Signature"><code>public static string Highlight(string source)</code></td>
 								<td data-label="Kind">Method</td>
-								<td data-label="Summary">Formats IC10 source into TMP rich text for live editing or read-only preview.</td>
+								<td data-label="Summary">Formats IC10 source into TMP rich text for live editing or read-only preview using vanilla line limits.</td>
+							</tr>
+							<tr>
+								<td data-label="Signature"><code>public static string Highlight(string source, bool allowLongStrings)</code></td>
+								<td data-label="Kind">Method</td>
+								<td data-label="Summary">Formats IC10 source into TMP rich text for live editing or read-only preview, optionally relaxing the 90-character overflow highlight on lines carrying VT10 <code>STR(&quot;...&quot;)</code> literals.</td>
 							</tr>
 							<tr>
 								<td data-label="Signature"><code>public static string BuildLineNumbers(string source, int highlightZeroBasedLine = -1, int activeZeroBasedLine = -1)</code></td>

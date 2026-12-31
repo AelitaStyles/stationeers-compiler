@@ -28,9 +28,15 @@ public static class Ic10SyntaxHighlighter {
 	};
 
 	/// <summary>
-	/// Formats IC10 source into TMP rich text for live editing or read-only preview.
+	/// Formats IC10 source into TMP rich text for live editing or read-only preview using vanilla line limits.
 	/// </summary>
-	public static string Highlight(string source) {
+	public static string Highlight(string source) => Highlight(source, allowLongStrings: false);
+
+	/// <summary>
+	/// Formats IC10 source into TMP rich text for live editing or read-only preview, optionally
+	/// relaxing the 90-character overflow highlight on lines carrying VT10 <c>STR("...")</c> literals.
+	/// </summary>
+	public static string Highlight(string source, bool allowLongStrings) {
 		if (string.IsNullOrEmpty(source)) {
 			return string.Empty;
 		}
@@ -44,7 +50,7 @@ public static class Ic10SyntaxHighlighter {
 			bool hasNewline = lineEnd >= 0;
 			int end = hasNewline ? lineEnd : len;
 
-			HighlightLine(source, pos, end, sb);
+			HighlightLine(source, pos, end, allowLongStrings, sb);
 			if (hasNewline) {
 				sb.Append('\n');
 				pos = lineEnd + 1;
@@ -84,7 +90,7 @@ public static class Ic10SyntaxHighlighter {
 	}
 
 	/// <summary>Appends TMP colour-tagged tokens for a single line slice [<paramref name="start"/>, <paramref name="end"/>).</summary>
-	private static void HighlightLine(string source, int start, int end, StringBuilder sb) {
+	private static void HighlightLine(string source, int start, int end, bool allowLongStrings, StringBuilder sb) {
 		int lineLen = end - start;
 		if (lineLen <= 0) return;
 
@@ -96,7 +102,8 @@ public static class Ic10SyntaxHighlighter {
 			return;
 		}
 
-		HighlightLineTokens(source, start, i, end, lineLen > MaxVanillaLineLength, sb);
+		int lineLimit = Ic10StringLiterals.GetEffectiveLineLengthLimit(source, start, end, allowLongStrings);
+		HighlightLineTokens(source, start, i, end, lineLen > lineLimit ? lineLimit : 0, sb);
 	}
 
 	private static int AppendLeadingWhitespace(string source, int start, int end, StringBuilder sb) {
@@ -107,7 +114,7 @@ public static class Ic10SyntaxHighlighter {
 		return i;
 	}
 
-	private static void HighlightLineTokens(string source, int lineStart, int start, int end, bool overLength, StringBuilder sb) {
+	private static void HighlightLineTokens(string source, int lineStart, int start, int end, int overflowLimit, StringBuilder sb) {
 		bool isFirstToken = true;
 		int i = start;
 		while (i < end) {
@@ -122,7 +129,7 @@ public static class Ic10SyntaxHighlighter {
 				return;
 			}
 			int tokEnd = Ic10Lexer.ReadTokenEnd(source, i, end, stopOnHash: true);
-			string color = ClassifyToken(source, lineStart, i, tokEnd, isFirstToken, overLength);
+			string color = ClassifyToken(source, lineStart, i, tokEnd, isFirstToken, overflowLimit);
 			AppendColored(sb, source, i, tokEnd, color);
 			isFirstToken = false;
 			i = tokEnd;
@@ -130,8 +137,8 @@ public static class Ic10SyntaxHighlighter {
 	}
 
 	/// <summary>Returns the hex highlight colour for a token based on its role (opcode, label, register, number, or identifier).</summary>
-	private static string ClassifyToken(string s, int lineStart, int start, int end, bool isFirstToken, bool overLength) {
-		if (overLength && end - lineStart > MaxVanillaLineLength) {
+	private static string ClassifyToken(string s, int lineStart, int start, int end, bool isFirstToken, int overflowLimit) {
+		if (overflowLimit > 0 && end - lineStart > overflowLimit) {
 			return ColorError;
 		}
 

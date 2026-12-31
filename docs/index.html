@@ -86,6 +86,11 @@
 							</tr>
 							<tr>
 								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
+								<td data-label="Type"><a href="./compiler.html#ic10string-literals"><code>Ic10StringLiterals</code></a></td>
+								<td data-label="Summary">Validation, line-limit helpers, and deterministic FNV-1a handle encoding for vanilla (1..6 byte) and opt-in VT10 (1..256 ASCII character) <code>STR(&quot;...&quot;)</code> IC10 literals.</td>
+							</tr>
+							<tr>
+								<td data-label="Module"><a href="./compiler.html">Compiler</a></td>
 								<td data-label="Type"><a href="./compiler.html#ic10symbol-info"><code>Ic10SymbolInfo</code></a></td>
 								<td data-label="Summary">Symbol declaration located in an IC10 source document.</td>
 							</tr>
@@ -116,9 +121,9 @@
 					<li><code>src/Vm/</code>: <code>Ic10ReferenceVm</code> for deterministic multi-tick execution and differential testing.</li>
 					<li><code>cli/</code>: <code>ic10c</code> (<code>net10.0</code>, <code>RollForward=Major</code>):</li>
 					<li><code>ic10c compile &lt;file|-&gt; [-o &lt;out&gt;] [--no-minify] [--fast] [--chip &lt;name&gt;] [-I &lt;dir&gt;] [--stats] [--sourcemap]</code></li>
-					<li><code>ic10c lint &lt;file...|-&gt; [--chip &lt;name&gt;] [-I &lt;dir&gt;] [--json] [--strict]</code></li>
-					<li><code>ic10c run &lt;file|-&gt; [--ticks N] [--compile] [--verify] [--chip &lt;name&gt;] [--device d0:Prop=Val]</code></li>
-					<li><code>ic10c lsp [--chip &lt;name&gt;] [-I &lt;dir&gt;]</code> (JSON-RPC 2.0 over stdio: diagnostics, hover, definition, document symbols, completion)</li>
+					<li><code>ic10c lint &lt;file...|-&gt; [--chip &lt;name&gt;] [-I &lt;dir&gt;] [--vt10] [--json] [--strict]</code></li>
+					<li><code>ic10c run &lt;file|-&gt; [--ticks N] [--compile] [--verify] [--chip &lt;name&gt;] [--vt10] [--device d0:Prop=Val]</code></li>
+					<li><code>ic10c lsp [--chip &lt;name&gt;] [-I &lt;dir&gt;] [--vt10]</code> (JSON-RPC 2.0 over stdio: diagnostics, hover, definition, document symbols, completion)</li>
 					<li><code>tests/</code>: xUnit suite covering compiler passes, VM equivalence, linter, and LSP.</li>
 				</ul>
 				<p>Chip profiles: <code>vanilla</code>, <code>ic08</code>, <code>ic10</code>, <code>ic8s</code>, <code>ic20</code>, <code>ic1s</code>, <code>ic2s</code>, <code>ic1x</code>.</p>
