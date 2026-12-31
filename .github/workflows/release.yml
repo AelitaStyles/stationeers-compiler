@@ -72,6 +72,19 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.tag }}
+          path: stationeers-compiler
+
+      - name: Checkout stationeers-buildkit
+        uses: actions/checkout@v4
+        with:
+          repository: AelitaStyles/stationeers-buildkit
+          path: stationeers-buildkit
+
+      - name: Checkout stationeers-testkit
+        uses: actions/checkout@v4
+        with:
+          repository: AelitaStyles/stationeers-testkit
+          path: stationeers-testkit
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -79,7 +92,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Run unit tests
-        run: dotnet test tests/Stationeers.Compiler.Tests.csproj -c Release --verbosity normal
+        run: dotnet test stationeers-compiler/tests/Stationeers.Compiler.Tests.csproj -c Release --verbosity normal
 
   build:
     needs: [resolve, test]
@@ -94,11 +107,21 @@ jobs:
             rid: win-x64
             archive_ext: zip
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: stationeers-compiler
     steps:
       - name: Checkout tag
         uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.tag }}
+          path: stationeers-compiler
+
+      - name: Checkout stationeers-buildkit
+        uses: actions/checkout@v4
+        with:
+          repository: AelitaStyles/stationeers-buildkit
+          path: stationeers-buildkit
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -163,7 +186,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ic10c-${{ matrix.rid }}
-          path: dist/out/*
+          path: stationeers-compiler/dist/out/*
 
   release:
     needs: [resolve, build]
